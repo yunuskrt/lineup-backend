@@ -1,6 +1,6 @@
 ## Lineup Project Specifications
 
-⚽ **Know the XI. Beat the Clock.**
+⚽ **Know the XI. Guess the Squad.**
 
 ---
 
@@ -199,7 +199,7 @@ The naive approach — ingest 26 seasons × 24 clubs × ~50 matches — is rough
 | Validation / contracts | **Zod**, defined separately in each repo. No shared package — the backend owns the contract and documents it with **OpenAPI** (`@nestjs/swagger`); each client holds its own transcription of the payload shapes                                                             |
 | Data ingestion         | The separate **`lineup-scraper`** repo: Python extracts (Scrapy), TypeScript transforms, validates and loads the content tables and images. Rerunnable and **idempotent**. Never a runtime dependency                                                                       |
 | Styling/CSS (web)      | **Tailwind + shadcn/ui** — unstyled Radix primitives, lives in-repo, no fight with a themed library for a custom look                                                                                                                                                        |
-| Styling (mobile)       | **NativeWind** + a design-token file local to the repo, transcribed from `theme.md`. Port tokens and logic across platforms by hand, **never components** — attempting one component tree for web and native is a well-known way to get an app that feels wrong on all three |
+| Styling (mobile)       | **NativeWind**. Port logic across platforms by hand, **never components** — attempting one component tree for web and native is a well-known way to get an app that feels wrong on all three |
 | UI components          | shadcn/ui for scaffolding (dialogs, tabs, sliders, toasts); bespoke for the signature pieces — the pitch/formation view, the countdown ring, the lives display, the reveal cards                                                                                             |
 | Motion/transitions     | **Framer Motion** (web) / **Reanimated** (mobile) — same design intent, native-appropriate runtimes. The countdown and reveal animations carry most of the game's tension                                                                                                    |
 | Testing                | **Jest or Vitest** on the backend `game` module (timer, lives, turn passing, alias matching — these must be tested), **Playwright** for web flows, plus a two-simulated-client socket harness for duel integration                                                           |
@@ -310,4 +310,4 @@ Pro sells **depth and convenience in solo play**. It never sells advantage in du
 
 ---
 
-⚽ **Lineup — Know the XI. Beat the Clock.**
+⚽ **Lineup — Know the XI. Guess the Squad.**

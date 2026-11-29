@@ -4,8 +4,8 @@ These are the context files referenced by the `CLAUDE.md` file in the repo root.
 
 Loaded on startup:
 
-- `project-overview.md` - Full project spec: features, data, tech stack, hard constraints. Shared by all three repos and must stay identical in each
-- `coding-standards.md` - Code conventions, patterns and rules shared by all three repos
+- `project-overview.md` - Full project spec: features, data, tech stack, hard constraints. Shared by all four repos and must stay identical in each
+- `coding-standards.md` - Code conventions, patterns and rules shared by all four repos
 - `coding-standards-backend.md` - The NestJS-specific rules, read alongside `coding-standards.md`; it wins any conflict for this repo
 - `ai-interaction.md` - Workflow and communication guidelines for working with the AI
 - `current-feature.md` - Living document tracking the feature currently being worked on, plus the history of completed ones

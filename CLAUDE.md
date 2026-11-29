@@ -1,6 +1,6 @@
 # Lineup — Backend
 
-Know the XI. Beat the Clock.
+Know the XI. Guess the Squad.
 
 ## Architecture
 
@@ -27,7 +27,7 @@ Three separate repositories, one backend:
 - @context/api-contract.md
 - @context/monetization.md
 
-`project-overview.md` is the shared spec and must stay identical in all three repos.
+`project-overview.md` is the shared spec and must stay identical in all four repos.
 
 @context/todo.md is for developer-side use. **Do not modify the project context based on this file.**
 

@@ -8,9 +8,9 @@ This todo file is for developer-side use.
 
 **Order** (see `context/docs/build-order.md`):
 
-1. **Gameplay on the seeded mock data:** B25–B43.
-2. **Real data:** B15–B22 and B26. Phases tagged `→ scraper repo` move to a separate scraper repo; the backend loads its output. Re-spec them before starting.
-3. **Ops:** B44–B46, any time after B43.
+1. **Gameplay on the seeded mock data:** B25–B43. Done.
+2. **Real data:** B15–B22. Done in `lineup-scraper`, which loads its output into Neon; each line names the scraper phase.
+3. **Release:** B26, B44, B44b, B45. B46 is optional.
 
 ## Backend (NestJS)
 
@@ -47,26 +47,30 @@ This todo file is for developer-side use.
 - [x] **Phase B41 — Duel Persistence**: Write duel sessions, rounds, guesses and results from the gateway.
 - [x] **Phase B42 — Socket Rate Limiting**: Per-connection guess throttling outside the HTTP pipeline.
 - [x] **Phase B43 — Duel Integration Harness**: Two simulated clients covering win, loss, draw and forfeit.
-- [ ] **Phase B15 — Ingestion Harness**: Rerunnable runner with provider client, disk cache and rate limits. → scraper repo
-- [ ] **Phase B16 — Match Metadata Ingest**: Fixtures, scores, dates and competitions across 2000–2026. → scraper repo
-- [ ] **Phase B17 — Entity Resolution**: Normalize and dedupe clubs and players, then build base alias sets. → scraper repo
-- [ ] **Phase B18 — Cultural Footprint Signal**: Wikipedia and Wikidata article, pageview and nickname signals. → either repo
-- [ ] **Phase B19 — Memorability Engine**: Signal scoring with era-bucket normalization, pure and unit tested.
-- [ ] **Phase B20 — Lineup Ingest**: Pull full starting XIs for the shortlisted matches only. → scraper repo
-- [ ] **Phase B21 — Guessability Gate**: Hard filter requiring all 11 starters to resolve with alias sets.
-- [ ] **Phase B22 — Pool QA Report**: Script reporting pool size and coverage gaps per league, era and club.
-- [ ] **Phase B26 — Indexes & Performance**: Index the alias, match and lineup hot paths; measure trigram cost.
+- [x] **Phase B15 — Ingestion Harness**: Built in the scraper repo as S06.
+- [x] **Phase B16 — Match Metadata Ingest**: Built in the scraper repo as S07.
+- [x] **Phase B17 — Entity Resolution**: Built in the scraper repo as S08 (clubs, matches, players) and S12 (aliases).
+- [x] **Phase B19 — Memorability Engine**: Built in the scraper repo as S10.
+- [x] **Phase B20 — Lineup Ingest**: Built in the scraper repo as S11.
+- [x] **Phase B21 — Guessability Gate**: Built in the scraper repo as S13.
+- [x] **Phase B22 — Pool QA Report**: Built in the scraper repo, inside the S19 dashboard.
+- [ ] **Phase B26 — Indexes & Performance**: Measure the pool query, which reloads every match per solo start, on real data; cache or index it.
 - [ ] **Phase B44 — Observability**: Sentry, structured logs, health checks and draw-rate instrumentation.
-- [ ] **Phase B45 — Deployment**: Railway or Fly with `migrate deploy` before start, plus a staging env.
-- [ ] **Phase B46 — Redis Swap**: Move queue, sessions and rate limits to Upstash behind the same interfaces.
+- [ ] **Phase B44b — Account Basics**: Password reset by email, and account deletion.
+- [ ] **Phase B45 — Deployment**: Host with `migrate deploy` before start, staging env, `production` data load, unsaved games flushed on shutdown.
+- [ ] **Phase B46 — Redis Swap**: Move queue, sessions and rate limits to Upstash behind the same interfaces. Optional: only for a second instance.
 
 ---
 
 ## Prerequisite
 
-- [ ] **Phase P01 — Data Provider Trial**: Validate lineup coverage on 20 matches from 2001, 2006, 2011, 2019.
+- [x] **Phase P01 — Data Provider Trial**: Done in the scraper repo as S02. The 2000–01 to 2025–26 range holds.
 
-Trial the chosen source (API-Football, or a site such as mackolik.com, after checking its terms). It can run any time and must resolve before **B16**. Its answer decides whether the 2000–2026 season range in the spec is honest, or whether the 2000s ship later as a curated Classics pack.
+---
+
+## Dropped
+
+- **B18 Cultural Footprint Signal** (2026-10-27, scraper S09): Wikipedia isn't part of the pipeline; scores come from match data.
 
 ---
 

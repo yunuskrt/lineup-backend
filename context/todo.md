@@ -56,8 +56,8 @@ This todo file is for developer-side use.
 - [x] **Phase B22 — Pool QA Report**: Built in the scraper repo, inside the S19 dashboard.
 - [ ] **Phase B26 — Indexes & Performance**: Measure the pool query, which reloads every match per solo start, on real data; cache or index it.
 - [ ] **Phase B44 — Observability**: Sentry, structured logs, health checks and draw-rate instrumentation.
-- [ ] **Phase B44b — Account Basics**: Password reset by email, and account deletion.
-- [ ] **Phase B45 — Deployment**: Host with `migrate deploy` before start, staging env, `production` data load, unsaved games flushed on shutdown.
+- [ ] **Phase B44b — Account Basics**: Account deletion. Password reset waits for a custom domain (Deferred).
+- [ ] **Phase B45 — Deployment**: No custom domain: `COOKIE_DOMAIN` unset, `WEB_APP_URL` on Vercel, real client IPs behind the web proxy. Host with `migrate deploy` before start, staging env, `production` data load, unsaved games flushed on shutdown.
 - [ ] **Phase B46 — Redis Swap**: Move queue, sessions and rate limits to Upstash behind the same interfaces. Optional: only for a second instance.
 
 ---
@@ -78,6 +78,7 @@ This todo file is for developer-side use.
 
 Not phases yet — promoted into a part above only when scoped.
 
+- Custom domain and password reset (user, 2026-12-26: launch without a domain): `COOKIE_DOMAIN`, a verified Resend domain, password reset by email. The move signs everyone out once, and guests lose their history
 - Monetization: Pro subscription, RevenueCat entitlements
 - Compliance: minors and COPPA decision
 - Leaderboards, friend invites and private lobbies, ranked ELO, daily challenge, achievements

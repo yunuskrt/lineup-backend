@@ -23,6 +23,7 @@ export const SWEEP_EVERY_MS = 60_000;
     SoloPersistenceService,
     SYSTEM_CLOCK,
   ],
+  exports: [SoloService],
 })
 export class SoloModule implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('SoloSweep');

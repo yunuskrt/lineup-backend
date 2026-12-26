@@ -138,6 +138,26 @@ export class DuelPlayService implements OnModuleDestroy {
     if (wasAway) this.tellOpponent(room, seat, 'connected', null);
   }
 
+  // Shutdown: a duel cut short counts for nobody
+  closeAll(): number {
+    const { error } = new ApiException(
+      'server_error',
+      DUEL_PLAY_MESSAGES.restarted,
+    );
+    const rooms = this.rooms.all();
+    for (const room of rooms) {
+      this.disarm(room.id);
+      this.closeWindow(room.id, 0);
+      this.closeWindow(room.id, 1);
+      // Before the sockets close, so no one "left"
+      this.rooms.close(room.id);
+      for (const player of room.players) {
+        this.notifier.toUser(player.id, 'error', error);
+      }
+    }
+    return rooms.length;
+  }
+
   onModuleDestroy(): void {
     for (const timer of [...this.timers.values(), ...this.windows.values()]) {
       clearTimeout(timer);

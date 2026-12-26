@@ -2,7 +2,7 @@
 
 ## Status
 
-Not Started
+Complete
 
 ## Goals
 
@@ -28,7 +28,7 @@ Not Started
 
 ## Decisions
 
-Proposed, confirm at `/feature load`:
+Confirmed at `/feature load` (2026-12-26), all three as proposed:
 
 - **D1. A solo run in play is saved as a quit.** The player keeps the names they found, and the daily cap still counts the run after a restart
   - a deploy or restart therefore shows up as a quit the player didn't choose
@@ -71,5 +71,34 @@ Proposed, confirm at `/feature load`:
 - Verification:
   - `npm test`, `npm run lint`, `npx tsc --noEmit`, `npm run build`, `npm run test:e2e` on `dev`
   - the built server on `dev`: start a solo run, send `SIGTERM`, and check the exit code, the time taken, the log line and the saved run
+
+**Deviations recorded during implementation**
+
+- **One hook, not three:** `src/shutdown/game-shutdown.service.ts` runs the whole save from one `beforeApplicationShutdown`. Nest runs that step module by module, so separate hooks in the solo and duel modules could wait 20 s each, past Render's 30 s. Both saves now run together under one 20 s limit, and the single log line has one owner
+  - `SoloService` has `endAll()`, `saveAll()` and `unsavedCount()`; `DuelPlayService` has `closeAll()`; `DuelPersistenceService` has `flush()` and `pendingCount()`
+- **Every open pair is told, not only duels in play:** a pair still on filters or the coin flip gets the same message. Otherwise the sockets closing would tell one of them "Your opponent left."
+- **Added: `$disconnect` stops waiting after 5 s** (`DISCONNECT_LIMIT_MS`). With a frozen database it never returned, so the process never exited
+- **E2E clean-ups left as they are:** suites that delete their users first now log "was not saved (P2003)" at close. The save is refused whole, so no row is left behind
+
+**Results** (2026-12-26)
+
+- 1562 unit tests, lint, types and build pass
+- E2E on `dev`: 519 pass, with test servers kept off ports other local programs use. Three earlier runs each had failures in one suite (guest: 10 tests, email verification: 1, bearer: 1). The first two suites pass alone. The likely cause is the known local port clash, which is not fixed here
+- Built server, throwaway Postgres, real `SIGTERM`:
+  - a solo run in play: exit code 0 after 0.07 s, saved as `quit` with 3 lives
+  - database frozen: exit code 0 after 7 s, the log says 1 not saved
+
+**Review** (2026-12-26)
+
+- All goals met. Three long comments shortened, the e2e removes its guests even if it fails early, and `api-contract.md` says that this `error` ends the duel
+- **Accepted:** a request stuck on a dead database still holds the exit, so Render kills the process at 30 s (checked: code 137). The saves are over by then, so no game is lost to it
+- **For the web:** it shows its own generic text for every `server_error`, so players don't see "The server restarted…" yet. It then reconnects, finds no duel and shows it as ended
+
+**Tests** (2026-12-26)
+
+- Three unit tests added: a failure after the time limit is swallowed, a run the clock had already ended keeps `lives_out`, and the shutdown joins a save already running
+- 1565 unit tests and 519 e2e pass, the e2e again on ports no other program uses. Real `SIGTERM`: exit code 0 after 0.09 s, the run saved
+- 14 deliberate faults, all caught by unit tests. One was missed at first, which is why the third test exists
+- Line coverage of the new code is 100%, apart from the module file
 
 ## History

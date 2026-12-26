@@ -1039,4 +1039,95 @@ describe('SoloService', () => {
       expect(ctx.save).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('shutdown', () => {
+    async function shutDown(ctx: ReturnType<typeof setup>) {
+      const dropped = ctx.service.endAll();
+      await ctx.service.saveAll();
+      return dropped;
+    }
+
+    it('saves a run in play once, as a quit with every life', async () => {
+      const ctx = await playing();
+      await ctx.service.guess(
+        ctx.who,
+        ctx.sessionId,
+        guessOf(ctx.sessionId, 'alfa'),
+      );
+      ctx.clock.at = T0 + 5_000;
+      expect(await shutDown(ctx)).toBe(0);
+
+      expect(ctx.save).toHaveBeenCalledOnce();
+      const saved = ctx.save.mock.calls[0][0] as PlayedRun;
+      expect(saved.id).toBe(ctx.sessionId);
+      expect(saved.timed.game.result).toMatchObject({
+        endReason: 'quit',
+        livesRemaining: 3,
+      });
+      expect(saved.effects).toContainEqual(
+        expect.objectContaining({ kind: 'guess_resolved' }),
+      );
+      expect(ctx.service.unsavedCount()).toBe(0);
+    });
+
+    it('saves a run over but unsaved, unchanged', async () => {
+      const ctx = await playing();
+      ctx.save.mockResolvedValueOnce(false);
+      ctx.clock.at = T0 + 60_000;
+      await ctx.service.sync(ctx.who, ctx.sessionId);
+      const before = ctx.store.get(ctx.sessionId, 'user-1');
+
+      expect(ctx.service.unsavedCount()).toBe(1);
+      expect(await shutDown(ctx)).toBe(0);
+      expect(ctx.save).toHaveBeenCalledTimes(2);
+      expect(ctx.save.mock.calls[1][0]).toBe(before);
+      expect(ctx.service.unsavedCount()).toBe(0);
+    });
+
+    it('keeps the real reason of a run the clock had ended', async () => {
+      const ctx = await playing();
+      ctx.clock.at = T0 + 60_000;
+      await shutDown(ctx);
+      const saved = ctx.save.mock.calls[0][0] as PlayedRun;
+      expect(saved.timed.game.result).toMatchObject({
+        endReason: 'lives_out',
+        livesRemaining: 0,
+      });
+    });
+
+    it('writes nothing for a run already saved', async () => {
+      const ctx = await playing();
+      await ctx.service.quit(ctx.who, ctx.sessionId);
+      expect(await shutDown(ctx)).toBe(0);
+      expect(ctx.save).toHaveBeenCalledOnce();
+    });
+
+    it('drops an offer and a practice run, unsaved', async () => {
+      const ctx = setup();
+      await ctx.service.start(user('user-a'), FILTERS);
+      const pro = user('user-b', 'pro');
+      const { sessionId } = await ctx.service.start(pro, {
+        ...FILTERS,
+        practice: true,
+      });
+      await ctx.service.chooseSide(pro, sessionId, 'home');
+
+      expect(await shutDown(ctx)).toBe(2);
+      expect(ctx.save).not.toHaveBeenCalled();
+      expect(ctx.store.open()).toEqual([]);
+    });
+
+    it('saves the other runs when one save fails', async () => {
+      const ctx = setup();
+      const first = await playing(ctx, user('user-a'));
+      const second = await playing(ctx, user('user-b'));
+      ctx.save.mockResolvedValueOnce(false);
+
+      await shutDown(ctx);
+      expect(ctx.save.mock.calls.map(([run]) => (run as PlayedRun).id)).toEqual(
+        [first.sessionId, second.sessionId],
+      );
+      expect(ctx.service.unsavedCount()).toBe(1);
+    });
+  });
 });

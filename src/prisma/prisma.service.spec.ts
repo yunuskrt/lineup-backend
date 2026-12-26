@@ -1,5 +1,5 @@
 import type { Env } from '@/config/env.schema.js';
-import { PrismaService } from '@/prisma/prisma.service.js';
+import { DISCONNECT_LIMIT_MS, PrismaService } from '@/prisma/prisma.service.js';
 
 const env: Env = {
   NODE_ENV: 'test',
@@ -45,9 +45,24 @@ describe('PrismaService', () => {
     );
   });
 
-  it('disconnects on shutdown', async () => {
+  it('disconnects in the last shutdown step only', async () => {
     const disconnect = vi.spyOn(service, '$disconnect').mockResolvedValue();
-    await service.onModuleDestroy();
+    expect(service).not.toHaveProperty('onModuleDestroy');
+    expect(service).not.toHaveProperty('beforeApplicationShutdown');
+    await service.onApplicationShutdown();
     expect(disconnect).toHaveBeenCalledOnce();
+  });
+
+  it('stops waiting for a database that never answers', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(service, '$disconnect').mockReturnValue(new Promise(() => {}));
+    const ended = vi.fn();
+    void service.onApplicationShutdown().then(ended);
+
+    await vi.advanceTimersByTimeAsync(DISCONNECT_LIMIT_MS - 1);
+    expect(ended).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ended).toHaveBeenCalledOnce();
+    vi.useRealTimers();
   });
 });

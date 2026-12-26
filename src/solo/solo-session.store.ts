@@ -37,6 +37,15 @@ export class SoloSessionStore {
     );
   }
 
+  // Offered or in play, of every user
+  open(): SoloRun[] {
+    return [...this.runs.values()].filter((run) => !isOver(run));
+  }
+
+  unsaved(): PlayedRun[] {
+    return [...this.runs.values()].filter(isUnsaved);
+  }
+
   // Marks the latest copy, which may have moved on
   markSaved(id: string, savedAt: number): void {
     const run = this.runs.get(id);

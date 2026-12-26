@@ -81,4 +81,17 @@ describe('DuelRooms', () => {
     expect(rooms.save(room)).toBe(false);
     expect(rooms.get(room.id)).toBeNull();
   });
+
+  it('lists every open room, in any phase', () => {
+    const queued = rooms.open(duelPlayer('a'), duelPlayer('b'), 5);
+    const hosted = rooms.openRoom(
+      duelPlayer('c'),
+      duelPlayer('d'),
+      NO_PREFERENCE,
+      7,
+    );
+    expect(rooms.all()).toEqual([queued, hosted]);
+    rooms.close(queued.id);
+    expect(rooms.all()).toEqual([hosted]);
+  });
 });

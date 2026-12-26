@@ -551,6 +551,56 @@ describe('DuelPlayService', () => {
     expect(ctx.service.isPlaying('b')).toBe(false);
   });
 
+  describe('closeAll', () => {
+    it('tells both players, and records nothing', () => {
+      const ctx = setup();
+      expect(ctx.service.closeAll()).toBe(1);
+
+      const payload = {
+        code: 'server_error',
+        message: DUEL_PLAY_MESSAGES.restarted,
+        retryAfterMs: null,
+      };
+      expect(ctx.sent).toEqual([
+        { to: 'a', event: 'error', payload },
+        { to: 'b', event: 'error', payload },
+      ]);
+      expect(ctx.recorded).toEqual([]);
+      expect(ctx.rooms.all()).toEqual([]);
+    });
+
+    it('stops the clock and the windows', () => {
+      const ctx = setup();
+      ctx.service.drop('b');
+      ctx.service.closeAll();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('leaves a socket that closes next with no duel to drop', () => {
+      const ctx = setup();
+      ctx.service.closeAll();
+      ctx.service.drop('b');
+      expect(ctx.eventsOf('a')).toEqual(['error']);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('closes a pair still choosing filters too', () => {
+      const ctx = setup();
+      ctx.rooms.open(duelPlayer('c'), duelPlayer('d'), T0);
+      expect(ctx.service.closeAll()).toBe(2);
+      expect(ctx.eventsOf('c')).toEqual(['error']);
+      expect(ctx.eventsOf('d')).toEqual(['error']);
+    });
+
+    it('does nothing with no duel open', () => {
+      const ctx = setup();
+      ctx.service.forfeit(user('a'));
+      const before = ctx.sent.length;
+      expect(ctx.service.closeAll()).toBe(0);
+      expect(ctx.sent).toHaveLength(before);
+    });
+  });
+
   it('clears the round timer and every window on module destroy', () => {
     const ctx = setup();
     ctx.service.drop('b');

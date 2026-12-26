@@ -27,4 +27,5 @@ export const DUEL_PLAY_MESSAGES = {
   notRunning: 'This duel is not running.',
   otherDuel: 'That guess is for another duel.',
   noDuel: 'There is no duel to forfeit.',
+  restarted: "The server restarted, so this duel doesn't count.",
 } as const;

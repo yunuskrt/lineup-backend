@@ -24,8 +24,8 @@ async function bootstrap() {
   });
   // Rate limits key on req.ip (B35)
   applyTrustProxy(app, env.data);
-  // Lets SIGTERM close the database pool cleanly
-  app.enableShutdownHooks();
+  // SIGTERM saves games, then exits with code 0
+  app.enableShutdownHooks([], { useProcessExit: true });
   applyCors(app, env.data);
   // Sockets share the port, origin checked
   app.useWebSocketAdapter(new LineupIoAdapter(app, env.data));

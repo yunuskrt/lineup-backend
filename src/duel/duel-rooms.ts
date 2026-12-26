@@ -49,6 +49,10 @@ export class DuelRooms {
     return this.rooms.get(roomId) ?? null;
   }
 
+  all(): DuelRoom[] {
+    return [...this.rooms.values()];
+  }
+
   roomOf(userId: string): DuelRoom | null {
     const roomId = this.roomIdByUser.get(userId);
     return roomId === undefined ? null : this.get(roomId);

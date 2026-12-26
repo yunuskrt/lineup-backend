@@ -363,4 +363,83 @@ describe('DuelPersistenceService', () => {
       expect($transaction).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('flush', () => {
+    const settled = () => new Promise((resolve) => setImmediate(resolve));
+
+    it('waits for a running save, without a second one', async () => {
+      const { service, $transaction } = prismaWith();
+      let release = () => {};
+      $transaction.mockImplementationOnce(
+        () => new Promise<void>((resolve) => (release = resolve)),
+      );
+      service.record(finishedRoom());
+
+      const ended = vi.fn();
+      const flushing = service.flush().then(ended);
+      await settled();
+      expect(ended).not.toHaveBeenCalled();
+      expect(service.pendingCount()).toBe(1);
+
+      release();
+      await flushing;
+      expect($transaction).toHaveBeenCalledTimes(1);
+      expect(service.pendingCount()).toBe(0);
+    });
+
+    it('tries a running save again if it fails', async () => {
+      vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+      const { service, $transaction } = prismaWith(new Error('down'));
+      service.record(finishedRoom());
+      await service.flush();
+      expect($transaction).toHaveBeenCalledTimes(2);
+      expect(service.pendingCount()).toBe(0);
+    });
+
+    it('tries each pending duel once, past a failure', async () => {
+      vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+      const down = () => new Error('down');
+      const { service, $transaction } = prismaWith(down(), down(), down());
+      service.record(finishedRoom());
+      service.record({ ...finishedRoom(), id: 'room-2' });
+      await settled();
+      expect(service.pendingCount()).toBe(2);
+
+      await service.flush();
+      expect($transaction).toHaveBeenCalledTimes(4);
+      expect(service.isPending('room-1')).toBe(true);
+      expect(service.isPending('room-2')).toBe(false);
+    });
+
+    it('joins a save that starts while it works', async () => {
+      vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+      const { service, $transaction } = prismaWith(new Error('down'));
+      service.record(finishedRoom());
+      await settled();
+
+      const releases: (() => void)[] = [];
+      $transaction.mockImplementation(
+        () => new Promise<void>((resolve) => releases.push(resolve)),
+      );
+      const ended = vi.fn();
+      const flushing = service.flush().then(ended);
+      await settled();
+      service.record({ ...finishedRoom(), id: 'room-2' });
+      releases[0]();
+      await settled();
+      // The failed one, its retry, then room-2 once
+      expect($transaction).toHaveBeenCalledTimes(3);
+      expect(ended).not.toHaveBeenCalled();
+
+      releases[1]();
+      await flushing;
+      expect(service.pendingCount()).toBe(0);
+    });
+
+    it('writes nothing with nothing pending', async () => {
+      const { service, $transaction } = prismaWith();
+      await service.flush();
+      expect($transaction).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -61,5 +61,6 @@ import { MatchesModule } from '@/matches/matches.module.js';
     { provide: ROOM_WAIT, useValue: ROOM_WAIT_MS },
     { provide: ROOM_CODE_PICK, useValue: SECURE_PICK },
   ],
+  exports: [DuelPlayService, DuelPersistenceService],
 })
 export class DuelModule {}

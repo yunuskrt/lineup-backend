@@ -133,7 +133,7 @@ export class DuelPersistenceService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('DuelPersistence');
   private readonly pending = new Map<string, FinishedDuel>();
   // A duel already being written is never sent twice
-  private readonly saving = new Set<string>();
+  private readonly saving = new Map<string, Promise<void>>();
   private timer: NodeJS.Timeout | undefined;
   private isRetrying = false;
 
@@ -153,12 +153,24 @@ export class DuelPersistenceService implements OnModuleInit, OnModuleDestroy {
     return this.pending.has(duelId);
   }
 
+  pendingCount(): number {
+    return this.pending.size;
+  }
+
+  // Shutdown: running saves, then one last try
+  async flush(): Promise<void> {
+    await Promise.all(this.saving.values());
+    for (const duel of this.pending.values()) await this.attempt(duel);
+  }
+
   // One pass at a time, one duel after another
   async retry(): Promise<void> {
     if (this.isRetrying) return;
     this.isRetrying = true;
     try {
-      for (const duel of this.pending.values()) await this.attempt(duel);
+      for (const duel of this.pending.values()) {
+        if (!this.saving.has(duel.id)) await this.attempt(duel);
+      }
     } finally {
       this.isRetrying = false;
     }
@@ -190,9 +202,16 @@ export class DuelPersistenceService implements OnModuleInit, OnModuleDestroy {
     clearInterval(this.timer);
   }
 
-  private async attempt(duel: FinishedDuel): Promise<void> {
-    if (this.saving.has(duel.id)) return;
-    this.saving.add(duel.id);
+  // A save already running is joined, not repeated
+  private attempt(duel: FinishedDuel): Promise<void> {
+    const running = this.saving.get(duel.id);
+    if (running) return running;
+    const started = this.store(duel);
+    this.saving.set(duel.id, started);
+    return started;
+  }
+
+  private async store(duel: FinishedDuel): Promise<void> {
     try {
       if (await this.save(duel)) this.pending.delete(duel.id);
     } finally {

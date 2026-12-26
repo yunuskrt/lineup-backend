@@ -5,6 +5,7 @@ import {
   NAMES,
   offeredRun,
   playedRun,
+  practiceRun,
   T0,
 } from '@/solo/solo.fixtures.js';
 
@@ -97,5 +98,29 @@ describe('SoloSessionStore', () => {
     store.save({ ...playedRun([QUIT, 100]), touchedAt: T0 });
     expect(store.evictIdle(T0 + RUN_IDLE_MS)).toBe(0);
     expect(store.get('run-1', 'user-1')).toBeDefined();
+  });
+
+  it('lists the runs not over, offers and practice included', () => {
+    const store = new SoloSessionStore();
+    store.save(offeredRun({ id: 'offer', userId: 'user-2' }));
+    store.save({ ...playedRun(), id: 'played' });
+    store.save({ ...practiceRun(), id: 'practice' });
+    store.save({ ...playedRun([QUIT, 100]), id: 'over' });
+    expect(store.open().map((run) => run.id)).toEqual([
+      'offer',
+      'played',
+      'practice',
+    ]);
+  });
+
+  it('lists the finished runs still to save', () => {
+    const store = new SoloSessionStore();
+    store.save(offeredRun({ id: 'offer' }));
+    store.save({ ...playedRun(), id: 'played' });
+    store.save({ ...practiceRun([QUIT, 100]), id: 'practice' });
+    store.save({ ...playedRun([QUIT, 100]), id: 'saved' });
+    store.save({ ...playedRun([QUIT, 100]), id: 'unsaved' });
+    store.markSaved('saved', T0 + 200);
+    expect(store.unsaved().map((run) => run.id)).toEqual(['unsaved']);
   });
 });

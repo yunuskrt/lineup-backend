@@ -17,6 +17,7 @@ import { DuelModule } from '@/duel/duel.module.js';
 import { HealthModule } from '@/health/health.module.js';
 import { MatchesModule } from '@/matches/matches.module.js';
 import { PrismaModule } from '@/prisma/prisma.module.js';
+import { ShutdownModule } from '@/shutdown/shutdown.module.js';
 import { SoloModule } from '@/solo/solo.module.js';
 import { UsersModule } from '@/users/users.module.js';
 
@@ -34,6 +35,7 @@ import { UsersModule } from '@/users/users.module.js';
     CatalogModule,
     SoloModule,
     DuelModule,
+    ShutdownModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: EnvelopeExceptionFilter },

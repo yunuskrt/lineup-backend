@@ -40,6 +40,7 @@ import {
   isUnsaved,
   type OfferedRun,
   type PlayedRun,
+  type SoloRun,
 } from '@/solo/solo-run.js';
 import { SoloSessionStore } from '@/solo/solo-session.store.js';
 import { toSoloSession, toSoloSummary } from '@/solo/solo-views.js';
@@ -240,6 +241,27 @@ export class SoloService {
     }
   }
 
+  // Shutdown: runs in play end as a quit
+  endAll(): number {
+    const now = this.clock.now();
+    let dropped = 0;
+    for (const run of this.store.open()) {
+      if (this.endOpen(run, now) === null) dropped += 1;
+    }
+    return dropped;
+  }
+
+  unsavedCount(): number {
+    return this.store.unsaved().length;
+  }
+
+  // One by one: a small server, a small pool
+  async saveAll(): Promise<void> {
+    for (const run of this.store.unsaved()) {
+      await this.settle(run, this.clock.now());
+    }
+  }
+
   private async pick(filters: Filters): Promise<string> {
     const selection = await this.selector.select(filters);
     if ('emptyBecause' in selection) {
@@ -310,14 +332,18 @@ export class SoloService {
   // One open run per user: the old one ends
   private async endOpenRun(userId: string, now: number): Promise<void> {
     const open = this.store.activeOf(userId);
-    if (!open) return;
-    // An offer or a practice run is never saved
-    if (open.side === null || open.practice) {
-      this.store.drop(open.id);
-      return;
+    const ended = open && this.endOpen(open, now);
+    if (ended) await this.settle(ended, now);
+  }
+
+  // Null for an offer or practice: never saved
+  private endOpen(run: SoloRun, now: number): PlayedRun | null {
+    if (run.side === null || run.practice) {
+      this.store.drop(run.id);
+      return null;
     }
-    const step = applyTimed(open.timed, { kind: 'quit' }, now);
-    await this.settle(this.record(open, step, now), now);
+    const step = applyTimed(run.timed, { kind: 'quit' }, now);
+    return this.record(run, step, now);
   }
 
   // A failed save stays unsaved for the sweep

@@ -6,10 +6,12 @@ const BETTER_AUTH_URL = 'http://localhost:8080';
 const WEB_APP_URL = 'http://localhost:3000';
 const MAIL_FROM = 'Lineup <onboarding@resend.dev>';
 const RESEND_API_KEY = 're_test_key';
-// Production refuses plain http
-const HTTPS = {
+const PROXY_SECRET = 'p'.repeat(32);
+// What production refuses to boot without
+const PRODUCTION = {
   BETTER_AUTH_URL: 'https://api.lineup.gg',
   WEB_APP_URL: 'https://app.lineup.gg',
+  PROXY_SECRET,
 };
 const base = {
   DATABASE_URL,
@@ -37,7 +39,12 @@ describe('parseEnv', () => {
   });
 
   it('coerces PORT to a number', () => {
-    const prod = { ...base, ...HTTPS, NODE_ENV: 'production', RESEND_API_KEY };
+    const prod = {
+      ...base,
+      ...PRODUCTION,
+      NODE_ENV: 'production',
+      RESEND_API_KEY,
+    };
     const result = parseEnv({ ...prod, PORT: '8090' });
     expect(result).toEqual({
       success: true,
@@ -159,7 +166,7 @@ describe('parseEnv', () => {
       'needs neither mail key in %s',
       (NODE_ENV) => {
         const { MAIL_FROM: _, ...noMail } = base;
-        const result = parseEnv({ ...noMail, ...HTTPS, NODE_ENV });
+        const result = parseEnv({ ...noMail, ...PRODUCTION, NODE_ENV });
         if (!result.success) throw new Error('expected success');
         expect(result.data.MAIL_FROM).toBeUndefined();
         expect(result.data.RESEND_API_KEY).toBeUndefined();
@@ -169,7 +176,7 @@ describe('parseEnv', () => {
     it.each(['development', 'production'])(
       'needs a sender with a key in %s',
       (NODE_ENV) => {
-        const live = { ...base, ...HTTPS, NODE_ENV, RESEND_API_KEY };
+        const live = { ...base, ...PRODUCTION, NODE_ENV, RESEND_API_KEY };
         const result = parseEnv({ ...live, MAIL_FROM: undefined });
         expect(!result.success && result.error).toEqual([
           { key: 'MAIL_FROM', reason: 'Required with RESEND_API_KEY' },
@@ -218,7 +225,7 @@ describe('parseEnv', () => {
   });
 
   describe('COOKIE_DOMAIN', () => {
-    const live = { ...base, ...HTTPS };
+    const live = { ...base, ...PRODUCTION };
 
     it('is optional, and absent by default', () => {
       const result = parseEnv(base);
@@ -272,7 +279,7 @@ describe('parseEnv', () => {
   it('reports a bad URL on its own key, without throwing', () => {
     const result = parseEnv({
       ...base,
-      ...HTTPS,
+      ...PRODUCTION,
       BETTER_AUTH_URL: 'not a url',
       COOKIE_DOMAIN: 'lineup.gg',
     });
@@ -282,7 +289,12 @@ describe('parseEnv', () => {
   });
 
   describe('https in production', () => {
-    const prod = { ...base, ...HTTPS, NODE_ENV: 'production', RESEND_API_KEY };
+    const prod = {
+      ...base,
+      ...PRODUCTION,
+      NODE_ENV: 'production',
+      RESEND_API_KEY,
+    };
 
     it('accepts https on both URLs', () => {
       expect(parseEnv(prod).success).toBe(true);
@@ -304,7 +316,12 @@ describe('parseEnv', () => {
   });
 
   describe('MATCH_POOL_INCLUDE_UNSCORED', () => {
-    const prod = { ...base, ...HTTPS, NODE_ENV: 'production', RESEND_API_KEY };
+    const prod = {
+      ...base,
+      ...PRODUCTION,
+      NODE_ENV: 'production',
+      RESEND_API_KEY,
+    };
 
     it.each([
       ['true', true],
@@ -358,8 +375,49 @@ describe('parseEnv', () => {
     });
   });
 
+  describe('PROXY_SECRET', () => {
+    it('is optional outside production', () => {
+      const result = parseEnv(base);
+      expect(result.success && result.data.PROXY_SECRET).toBeUndefined();
+    });
+
+    it.each(['false', 'true'])(
+      'is required in production, IS_STAGING=%s',
+      (IS_STAGING) => {
+        const live = { ...base, ...PRODUCTION, NODE_ENV: 'production' };
+        const result = parseEnv({
+          ...live,
+          IS_STAGING,
+          PROXY_SECRET: undefined,
+        });
+        expect(!result.success && result.error).toEqual([
+          { key: 'PROXY_SECRET', reason: 'Required in production' },
+        ]);
+      },
+    );
+
+    it.each(['', 'p'.repeat(31)])('rejects a short one: %j', (secret) => {
+      for (const NODE_ENV of ['development', 'production']) {
+        const result = parseEnv({
+          ...base,
+          ...PRODUCTION,
+          NODE_ENV,
+          PROXY_SECRET: secret,
+        });
+        expect(!result.success && result.error.map((i) => i.key)).toEqual([
+          'PROXY_SECRET',
+        ]);
+      }
+    });
+  });
+
   describe('RATE_LIMITS_ENABLED', () => {
-    const prod = { ...base, ...HTTPS, NODE_ENV: 'production', RESEND_API_KEY };
+    const prod = {
+      ...base,
+      ...PRODUCTION,
+      NODE_ENV: 'production',
+      RESEND_API_KEY,
+    };
 
     it('may be switched off outside production', () => {
       const result = parseEnv({ ...base, RATE_LIMITS_ENABLED: 'false' });
@@ -386,7 +444,7 @@ describe('parseEnv', () => {
   describe('IS_STAGING', () => {
     const staging = {
       ...base,
-      ...HTTPS,
+      ...PRODUCTION,
       NODE_ENV: 'production',
       IS_STAGING: 'true',
     };
@@ -465,6 +523,7 @@ describe('parseEnv', () => {
       DATABASE_URL: 'mysql://admin:s3cr3t-pw@db.internal/prod',
       BETTER_AUTH_SECRET: 'short-auth-secret-x9',
       RESEND_API_KEY: 'sk_leaked_resend_9f3a',
+      PROXY_SECRET: 'short-proxy-secret-x9',
     };
     const result = parseEnv(values);
     if (result.success) throw new Error('expected failure');
@@ -476,5 +535,6 @@ describe('parseEnv', () => {
     expect(output).not.toContain('db.internal');
     expect(output).not.toContain(values.BETTER_AUTH_SECRET);
     expect(output).not.toContain(values.RESEND_API_KEY);
+    expect(output).not.toContain(values.PROXY_SECRET);
   });
 });

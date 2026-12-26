@@ -312,6 +312,24 @@ The server refuses to boot if `COOKIE_DOMAIN` doesn't cover the hosts of both `B
 
 ---
 
+## Client IPs
+
+From B45b, the server works out one client address per request, before anything reads it. The rate limits and `auth_sessions.ip_address` both use it.
+
+- **Through our own web proxy:** the web app's proxy sends `x-origin-secret` with the value of `PROXY_SECRET`. The client is then the first address in `x-forwarded-for`.
+- **Everyone else** (curl, sockets, the mobile app later): `x-forwarded-for` can be made up, so the client is what `TRUST_PROXY_HOPS` gives.
+- **The secret only makes the address believable.** It signs nobody in, and a request without it still works.
+
+| Variable | Development | Production and staging |
+| --- | --- | --- |
+| `PROXY_SECRET` | Unset | Required. `openssl rand -hex 32`, one value per environment, the same on the backend and the web proxy |
+| `TRUST_PROXY_HOPS` | `0` | `1` |
+
+- **The proxy must overwrite both headers**, never pass on what a visitor sent. Keep the secret out of any `NEXT_PUBLIC_` variable.
+- **If the two values differ,** the app still works, but all web players share one set of limits. New guests then see "Too many attempts" for no reason.
+
+---
+
 ## Bearer (mobile)
 
 From B13b, the mobile app authenticates with a header instead of a cookie.
@@ -362,6 +380,8 @@ To try a registered user, sign in the same way and read `set-auth-token` from th
 | The browser app can't stay signed in | The web app and API aren't on the same site (Step 11), or `WEB_APP_URL` doesn't match the web app's exact origin, scheme and port included |
 | The browser blocks a request with a CORS error | The page's origin isn't exactly `WEB_APP_URL`, or the request uses a method or header outside `GET`/`POST` and `Content-Type`/`Authorization` |
 | A POST returns `403` "Request refused." | It came from a page other than the web app or Swagger, with or without a cookie (Step 10) |
+| Boot fails naming `PROXY_SECRET` | Missing in production, or shorter than 32 characters ([Client IPs](#client-ips)) |
+| Players see "Too many attempts" straight away | `PROXY_SECRET` differs between the backend and the web proxy ([Client IPs](#client-ips)) |
 | Boot fails naming `COOKIE_DOMAIN` | It doesn't cover both hosts, or isn't a domain like `lineup.gg` (Step 11) |
 | Boot fails with "Production needs https" | `NODE_ENV=production` with an `http://` `BETTER_AUTH_URL` or `WEB_APP_URL` |
 | A bearer call reads as signed out | The token was cut short (only the part before the dot), the `Bearer ` prefix is missing, or the session has been signed out |

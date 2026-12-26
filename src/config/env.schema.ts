@@ -53,6 +53,8 @@ export const envSchema = z
     MATCH_POOL_INCLUDE_UNSCORED: z.stringbool().default(false),
     // Proxies in front of the server, for req.ip
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
+    // Shared with our web proxy; see client-ip.ts
+    PROXY_SECRET: z.string().min(32).optional(),
     // Off only for e2e suites not about limits
     RATE_LIMITS_ENABLED: z.stringbool().default(true),
     // Lets staging switch its rate limits off, only
@@ -92,6 +94,15 @@ export const envSchema = z
     path: ['WEB_APP_URL'],
     message: 'Production needs https',
   })
+  // Without it, all web players share one IP's limits
+  .refine(
+    (env) => env.NODE_ENV !== 'production' || env.PROXY_SECRET !== undefined,
+    {
+      path: ['PROXY_SECRET'],
+      message: 'Required in production',
+      when: () => true,
+    },
+  )
   // HC 13: production serves scored matches only
   .refine(
     (env) => env.NODE_ENV !== 'production' || !env.MATCH_POOL_INCLUDE_UNSCORED,

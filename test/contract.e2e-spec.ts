@@ -104,7 +104,7 @@ describe('Contract delivery (e2e)', () => {
     }).compile();
     app = moduleRef.createNestApplication({ bodyParser: false, logger: false });
     setupDocs(app);
-    await app.init();
+    await app.listen(0, '127.0.0.1');
   });
 
   afterAll(async () => {

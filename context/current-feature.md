@@ -75,3 +75,4 @@ Not Started
 - B45a Production Config: email off without a key, GET /health, IS_STAGING
 - B45b Real Client IPs: PROXY_SECRET marks our proxy, one IP per request
 - B45c Save on Shutdown: runs saved as quit, duels dropped, 20s limit, exit 0
+- Security Updates: 19 of 23 audit findings, 2 crash bugs, e2e port clash

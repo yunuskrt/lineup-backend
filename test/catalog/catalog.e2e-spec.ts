@@ -26,7 +26,7 @@ describe('GET /catalog/filter-options (e2e)', () => {
       imports: [AppModule],
     }).compile();
     app = moduleRef.createNestApplication({ bodyParser: false });
-    await app.init();
+    await app.listen(0, '127.0.0.1');
     env = app.get<Env>(ENV);
   });
 

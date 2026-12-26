@@ -47,7 +47,7 @@ describe('CORS and origin check (e2e)', () => {
     const env = moduleRef.get<Env>(ENV);
     web = env.WEB_APP_URL;
     applyCors(app, env);
-    await app.init();
+    await app.listen(0, '127.0.0.1');
     prisma = app.get(PrismaService);
   });
 

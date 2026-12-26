@@ -42,7 +42,7 @@ describe('Solo daily cap (e2e)', () => {
     const app = moduleRef.createNestApplication<INestApplication<App>>({
       bodyParser: false,
     });
-    await app.init();
+    await app.listen(0, '127.0.0.1');
     return app;
   }
 

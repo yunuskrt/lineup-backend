@@ -41,7 +41,12 @@ describe('GET /catalog/players (e2e)', () => {
   function raw(headers: Record<string, string> = {}): Promise<Raw> {
     return new Promise((resolve, reject) => {
       get(
-        { port, path: '/catalog/players', headers: { cookie, ...headers } },
+        {
+          host: '127.0.0.1',
+          port,
+          path: '/catalog/players',
+          headers: { cookie, ...headers },
+        },
         (res) => {
           const chunks: Buffer[] = [];
           res.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -81,7 +86,7 @@ describe('GET /catalog/players (e2e)', () => {
       imports: [AppModule],
     }).compile();
     app = moduleRef.createNestApplication({ bodyParser: false });
-    await app.listen(0);
+    await app.listen(0, '127.0.0.1');
     const server = app.getHttpServer() as unknown as Server;
     port = (server.address() as AddressInfo).port;
     prisma = app.get(PrismaService);

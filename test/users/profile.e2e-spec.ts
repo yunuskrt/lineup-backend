@@ -53,7 +53,7 @@ describe('Profile (e2e)', () => {
     }).compile();
     app = moduleRef.createNestApplication({ bodyParser: false });
     setupDocs(app);
-    await app.init();
+    await app.listen(0, '127.0.0.1');
     prisma = app.get(PrismaService);
   });
 

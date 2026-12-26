@@ -68,7 +68,7 @@ describe('Session guard (e2e)', () => {
       controllers: [ProbeController],
     }).compile();
     app = moduleRef.createNestApplication({ bodyParser: false });
-    await app.init();
+    await app.listen(0, '127.0.0.1');
     prisma = app.get(PrismaService);
   });
 

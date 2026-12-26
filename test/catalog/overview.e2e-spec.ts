@@ -29,7 +29,7 @@ describe('GET /catalog/overview (e2e)', () => {
       imports: [AppModule],
     }).compile();
     app = moduleRef.createNestApplication({ bodyParser: false });
-    await app.init();
+    await app.listen(0, '127.0.0.1');
     prisma = app.get(PrismaService);
 
     const res = await request(app.getHttpServer()).get('/catalog/overview');

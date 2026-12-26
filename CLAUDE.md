@@ -8,7 +8,7 @@ Three separate repositories, one backend:
 
 | Repo             | Stack             | Role                                                   | Deploys to        |
 | ---------------- | ----------------- | ------------------------------------------------------ | ----------------- |
-| `lineup-backend` | NestJS            | REST, auth, Socket.IO, Prisma, rules engine, ingestion | Railway / Fly.io  |
+| `lineup-backend` | NestJS            | REST, auth, Socket.IO, Prisma, rules engine, ingestion | Render            |
 | `lineup-web`     | Next.js           | Browser client — renders and transmits input           | Vercel            |
 | `lineup-mobile`  | Expo React Native | iOS + Android client — renders and transmits input     | EAS → both stores |
 

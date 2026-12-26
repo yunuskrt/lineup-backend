@@ -72,3 +72,4 @@ Not Started
 - R14 Practice Mode: no clock or life loss, never saved, 30-min idle drop
 - R15 Archive Without Nicknames: q skips match nickname, still sent
 - B26 Pool Cache & Warm-Up: caches kept until restart, built at startup
+- B45a Production Config: email off without a key, GET /health, IS_STAGING

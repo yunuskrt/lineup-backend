@@ -3,6 +3,7 @@ import '@/contract/auth.js';
 import '@/contract/catalog.js';
 import '@/contract/config.js';
 import '@/contract/duel.js';
+import '@/contract/health.js';
 import '@/contract/profile.js';
 import '@/contract/socket.js';
 import '@/contract/solo.js';
@@ -43,6 +44,7 @@ describe('contractRegistry', () => {
         'ShowcaseDemo',
         'ShowcasePlayer',
         'AppConfig',
+        'Health',
         'ForbiddenReason',
         'SoloAllowance',
         'ArchiveQuery',

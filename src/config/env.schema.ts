@@ -33,8 +33,13 @@ export const envSchema = z
     WEB_APP_URL: z
       .url({ protocol: /^https?$/ })
       .transform((url) => new URL(url).origin),
-    MAIL_FROM: z.string().trim().regex(SENDER, 'Name <address> or address'),
-    // Unset: links go to the log, nothing is sent
+    // Needed only to send, so only with a key
+    MAIL_FROM: z
+      .string()
+      .trim()
+      .regex(SENDER, 'Name <address> or address')
+      .optional(),
+    // Unset: nothing is sent; dev logs the link
     RESEND_API_KEY: z.string().startsWith('re_').optional(),
     // Unset: the session cookie stays host-only
     COOKIE_DOMAIN: z
@@ -46,10 +51,12 @@ export const envSchema = z
       .optional(),
     // Dev only: unscored mock matches join the pool
     MATCH_POOL_INCLUDE_UNSCORED: z.stringbool().default(false),
-    // Proxies in front (Railway, Fly) for req.ip
+    // Proxies in front of the server, for req.ip
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
     // Off only for e2e suites not about limits
     RATE_LIMITS_ENABLED: z.stringbool().default(true),
+    // Lets staging switch its rate limits off, only
+    IS_STAGING: z.stringbool().default(false),
     // Off: everyone is Pro; on: the stored tier
     PRO_ENABLED: z.stringbool().default(false),
     // Unset: every crest and photo URL stays null
@@ -58,9 +65,9 @@ export const envSchema = z
       .transform((url) => url.replace(/\/+$/, ''))
       .optional(),
   })
-  .refine((env) => env.NODE_ENV !== 'production' || env.RESEND_API_KEY, {
-    path: ['RESEND_API_KEY'],
-    message: 'Required in production',
+  .refine((env) => !env.RESEND_API_KEY || env.MAIL_FROM !== undefined, {
+    path: ['MAIL_FROM'],
+    message: 'Required with RESEND_API_KEY',
     // Report it alongside any other bad key
     when: () => true,
   })
@@ -94,10 +101,16 @@ export const envSchema = z
       when: () => true,
     },
   )
-  .refine((env) => env.NODE_ENV !== 'production' || env.RATE_LIMITS_ENABLED, {
-    path: ['RATE_LIMITS_ENABLED'],
-    message: 'Must be true in production',
-    when: () => true,
-  });
+  .refine(
+    (env) =>
+      env.NODE_ENV !== 'production' ||
+      env.RATE_LIMITS_ENABLED ||
+      env.IS_STAGING,
+    {
+      path: ['RATE_LIMITS_ENABLED'],
+      message: 'Must be true in production',
+      when: () => true,
+    },
+  );
 
 export type Env = z.infer<typeof envSchema>;

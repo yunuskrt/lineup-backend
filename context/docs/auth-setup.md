@@ -16,7 +16,7 @@ Sign-in methods: **email + password** and **continue as guest**. There is no soc
 | B11a | Continue as guest: nothing to set up, it's a Better Auth plugin | Free |
 | **Before B11b** | [Email Verification](#email-verification) Steps 4–5: Resend account, API key, `.env` keys | Free tier |
 | **After B11b** | [Email Verification](#email-verification) Steps 6–8: test the verification mail | — |
-| Before B45 | [Email Verification](#email-verification) Step 9: verify a sending domain | Free tier |
+| With a custom domain (deferred) | [Email Verification](#email-verification) Step 9: verify a sending domain | Free tier |
 | **After B13b** | [Bearer (mobile)](#bearer-mobile) Step 12: sign in and call the API with no cookies | — |
 | **After B13a** | [CORS & Cookies](#cors--cookies): check CORS and the origin check; `COOKIE_DOMAIN` only for production | — |
 | B45 | Production secret and URL on the host | — |
@@ -114,17 +114,18 @@ From B11b, every email sign-up and every guest upgrade sends one mail with a con
 - **Nothing is blocked by an unverified address.** Players can play straight after sign-up; verification only records that the address is real.
 - **Guests are never mailed.** They have no real address.
 - Mail goes through **Resend**. Without an API key, the server uses a **log mailer** instead: it prints the link in the server log rather than sending anything.
+- **In production without a key, email is off** (B45a). Nothing is sent, and no address or link is logged. Accounts work as usual and stay unverified. This is how the app launches, since real sending needs a custom domain (Step 9).
 
 ### When each step is needed
 
 | Stage | Step | Why |
 | --- | --- | --- |
 | **Before B11b `/feature start`** | Step 4: Resend account and API key | The real-send test. The server runs without it, using the log mailer. |
-| **Before B11b `/feature start`** | Step 5: new `.env` keys | Once B11b's code is in, the server and the e2e suite won't boot without `WEB_APP_URL` and `MAIL_FROM` |
+| **Before B11b `/feature start`** | Step 5: new `.env` keys | Once B11b's code is in, the server and the e2e suite won't boot without `WEB_APP_URL`. Since B45a, `MAIL_FROM` is needed only with `RESEND_API_KEY` |
 | **After B11b** | Step 6: test with the log mailer | Proves the link works with no provider at all |
 | **After B11b** | Step 7: test a real send on sign-up | Required before `/todo done` for B11b |
 | **After B11b** (B11a must be done) | Step 8: test a real send on guest upgrade | Required before `/todo done` for B11b |
-| Before B45, or before real players sign up | Step 9: verify a sending domain | Without it, Resend only delivers to your own address |
+| With a custom domain (deferred) | Step 9: verify a sending domain | Without it, Resend only delivers to your own address |
 
 ### Step 4 — Resend account and API key (before B11b)
 
@@ -150,8 +151,8 @@ RESEND_API_KEY="re_…"
 - `WEB_APP_URL` is where the link sends the player after confirming. The web app doesn't have to be running for verification to work.
 - `MAIL_FROM` must stay `onboarding@resend.dev` until Step 9. Resend refuses any other sender on an unverified domain.
 - **To use the log mailer, delete the `RESEND_API_KEY` line or comment it out.** Don't leave it as an empty string: the key must start with `re_`, so an empty or mistyped key stops the server at boot.
-- `RESEND_API_KEY` is a secret: never commit it. In production it's required, and the server refuses to boot without it.
-- On boot, the server log says which mailer it chose: `Sending mail through Resend`, or `WARN [Mail] No RESEND_API_KEY: mail goes to the log`.
+- `RESEND_API_KEY` is a secret: never commit it. It's optional everywhere, production included.
+- On boot, the server log says which mailer it chose: `Sending mail through Resend`, or `WARN [Mail] No RESEND_API_KEY: mail goes to the log`. In production the second one reads `No RESEND_API_KEY: email is off`.
 - **The e2e suite never sends real mail.** It ignores `RESEND_API_KEY`, even when `.env` has one.
 - **Stop any other server on port 8080 first.** A server started before B11b keeps running the old code, and a second one fails with `EADDRINUSE`.
 
@@ -221,9 +222,9 @@ curl -b /tmp/lineup.jar -c /tmp/lineup.jar -H 'content-type: application/json' \
 - One verification mail arrives. Its link sets `email_verified` to `true`, exactly as in Step 7.
 - **Clean up:** delete the user in Prisma Studio
 
-### Step 9 — Verify a sending domain (before B45)
+### Step 9 — Verify a sending domain (with a custom domain)
 
-Needed before real players sign up: until then, mail to anyone but you is refused.
+Deferred: the app launches without a custom domain, with email off. Without a verified domain, mail to anyone but you is refused.
 
 1. In Resend, open **Domains** → **Add Domain** and enter the domain to send from (for example `lineup.gg`).
 2. Add the DNS records Resend lists (DKIM and SPF) at your DNS provider, then press **Verify**. DNS changes can take from minutes to a few hours.
@@ -233,7 +234,7 @@ Needed before real players sign up: until then, mail to anyone but you is refuse
    MAIL_FROM="Lineup <no-reply@lineup.gg>"
    ```
 
-4. Create a separate API key for production, limited to that domain, and set it on the host at B45. Never reuse the dev key.
+4. Create a separate API key for production, limited to that domain, and set it on Render with `MAIL_FROM`. Never reuse the dev key.
 
 ---
 
@@ -365,8 +366,9 @@ To try a registered user, sign in the same way and read `set-auth-token` from th
 | Boot fails with "Production needs https" | `NODE_ENV=production` with an `http://` `BETTER_AUTH_URL` or `WEB_APP_URL` |
 | A bearer call reads as signed out | The token was cut short (only the part before the dot), the `Bearer ` prefix is missing, or the session has been signed out |
 | A bearer write from the app gets `403` "Request refused." | The app's HTTP client sends an `Origin` header that isn't the web app's. The mobile app must send none. |
-| Boot fails naming `WEB_APP_URL` or `MAIL_FROM` | Missing from `.env` (Step 5) |
-| Boot fails naming `RESEND_API_KEY` | `NODE_ENV=production` without a key, or a key that doesn't start with `re_` (an empty string included). Comment the line out instead. |
+| Boot fails naming `WEB_APP_URL` | Missing from `.env` (Step 5) |
+| Boot fails naming `MAIL_FROM` | `RESEND_API_KEY` is set without it, or it isn't `Name <address>` or an address |
+| Boot fails naming `RESEND_API_KEY` | A key that doesn't start with `re_` (an empty string included). Comment the line out instead. |
 | Sign-up works but no mail arrives | Signed up with an address other than your Resend account's (Step 4). Check **Emails** in Resend, and the server log for a refused send. |
 | The server log shows `Verification mail not sent: Resend refused the mail with 403` | Sent to an address other than your Resend account's, or a `MAIL_FROM` other than `onboarding@resend.dev` before Step 9 |
 | The server log shows `Verification mail not sent: Resend refused the mail with 401` | A wrong or deleted API key |

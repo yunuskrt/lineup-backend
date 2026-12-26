@@ -218,6 +218,7 @@ Paths are suggestions. Every response body is the envelope from §2, wrapping th
 | 18 | `config.getConfig` | `GET /config` | — | `AppConfig` (R9). Public: no session needed |
 | 19 | `solo.getAllowance` | `GET /solo/allowance` | — | `SoloAllowance` (R11) |
 | 20 | `catalog.getArchive` | `GET /catalog/matches?q=&competitionId=&clubId=&from=&to=&cursor=&limit=` | `ArchiveQuery` | `ArchivePage` (R12). Pro while `PRO_ENABLED` is on; public while it's off |
+| 21 | — | `GET /health` | — | `Health` (B45a). For the host, not for clients |
 
 Better Auth (B10) mounts its own routes. Calls 1–6 may map onto them rather than onto these paths; the web only needs the shapes.
 
@@ -321,6 +322,8 @@ CORS allows `If-None-Match` and exposes `ETag`, so a client can revalidate throu
 | Field | Type | Rule |
 | --- | --- | --- |
 | `proEnabled` | boolean | The backend's `PRO_ENABLED`. `false`: every user and guest is Pro, and no Pro wording or lock should show. `true`: `User.tier` is each user's own. For display only: it grants nothing |
+
+**`Health`** (B45a) = `{ status: 'ok' }`. For the hosting platform's health check: the process is up and answering. **Public**, never rate-limited, `Cache-Control: no-store`. It doesn't check the database, so a client must not read it as "everything works".
 
 **`ArchivePage`** (R12) = `{ entries: MatchIdentity[], nextCursor: string | null, total: number }`. Every match the selector can serve (both gates; the showcase match never), so each entry is one exact match selection (R13) accepts.
 

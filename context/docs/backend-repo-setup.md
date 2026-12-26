@@ -15,7 +15,7 @@ You'll do steps 1–9 once, in order. Step 10 is the loop you repeat for every p
 | Git and GitHub CLI | `git --version`, `gh --version` | `gh auth status` should show you logged in. |
 | Claude Code | — | Same setup as for `lineup-web`. |
 
-Not needed yet: the Neon, Railway or Fly, Upstash, bucket and API-Football accounts. Their phases ask for them.
+Not needed yet: the Neon, Render, Upstash, bucket and API-Football accounts. Their phases ask for them.
 
 Both repos sit side by side:
 
@@ -190,7 +190,7 @@ Three separate repositories, one backend:
 
 | Repo             | Stack             | Role                                                   | Deploys to        |
 | ---------------- | ----------------- | ------------------------------------------------------ | ----------------- |
-| `lineup-backend` | NestJS            | REST, auth, Socket.IO, Prisma, rules engine, ingestion | Railway / Fly.io  |
+| `lineup-backend` | NestJS            | REST, auth, Socket.IO, Prisma, rules engine, ingestion | Render            |
 | `lineup-web`     | Next.js           | Browser client — renders and transmits input           | Vercel            |
 | `lineup-mobile`  | Expo React Native | iOS + Android client — renders and transmits input     | EAS → both stores |
 
@@ -394,7 +394,7 @@ Repeat this for every phase, exactly as in `lineup-web`:
 4. **Lint tool.** `todo.md` says "eslint", but Nest 12 ships **oxlint**. Keep oxlint, or swap to ESLint, and record the choice.
 5. **Remove the boilerplate:** `app.controller`, `app.service` and their specs. Keep a health route if you like (B44 adds the real one).
 6. **Folder skeleton.** Create `src/game/` and `src/contract/`, so B03 and B27 have a home.
-7. **Drop `@nestjs/mau`** and the `deploy` script. Mau is Nest's own hosting, and this project deploys to Railway or Fly (B45). All of the scaffold's `npm audit` findings (`tmp`, `undici`) come through it; production dependencies have none.
+7. **Drop `@nestjs/mau`** and the `deploy` script. Mau is Nest's own hosting, and this project deploys to Render (B45). Done in B45a.
 
 ---
 

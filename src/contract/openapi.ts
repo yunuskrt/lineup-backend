@@ -3,6 +3,7 @@ import '@/contract/auth.js';
 import '@/contract/catalog.js';
 import '@/contract/config.js';
 import '@/contract/duel.js';
+import '@/contract/health.js';
 import '@/contract/profile.js';
 import { socketCatalog } from '@/contract/socket.js';
 import '@/contract/solo.js';

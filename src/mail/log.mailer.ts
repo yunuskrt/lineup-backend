@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import type { MailMessage, Mailer } from '@/mail/mailer.js';
 
-// Development only: production requires a Resend key
+// Development only: it prints the link
 export class LogMailer implements Mailer {
   private readonly logger = new Logger('Mail');
 

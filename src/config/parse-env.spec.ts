@@ -29,6 +29,7 @@ describe('parseEnv', () => {
         MATCH_POOL_INCLUDE_UNSCORED: false,
         TRUST_PROXY_HOPS: 0,
         RATE_LIMITS_ENABLED: true,
+        IS_STAGING: false,
         PRO_ENABLED: false,
         ...base,
       },
@@ -46,6 +47,7 @@ describe('parseEnv', () => {
         MATCH_POOL_INCLUDE_UNSCORED: false,
         TRUST_PROXY_HOPS: 0,
         RATE_LIMITS_ENABLED: true,
+        IS_STAGING: false,
         PRO_ENABLED: false,
       },
     });
@@ -104,7 +106,6 @@ describe('parseEnv', () => {
       'BETTER_AUTH_SECRET',
       'BETTER_AUTH_URL',
       'WEB_APP_URL',
-      'MAIL_FROM',
     ]);
   });
 
@@ -138,40 +139,50 @@ describe('parseEnv', () => {
     );
 
     it.each([
-      ['missing', undefined],
       ['empty', ''],
       ['no address', 'Lineup'],
       ['an unclosed bracket', 'Lineup <no-reply@lineup.gg'],
-    ])('rejects a %s MAIL_FROM', (_, from) => {
-      const result = parseEnv({ ...base, MAIL_FROM: from });
-      expect(!result.success && result.error.map((i) => i.key)).toEqual([
-        'MAIL_FROM',
-      ]);
-    });
-
-    it('leaves RESEND_API_KEY optional outside production', () => {
-      for (const NODE_ENV of ['development', 'test']) {
-        const result = parseEnv({ ...base, NODE_ENV });
-        expect(result.success && result.data.RESEND_API_KEY).toBeUndefined();
+    ])('rejects a MAIL_FROM: %s', (_, from) => {
+      for (const key of [undefined, RESEND_API_KEY]) {
+        const result = parseEnv({
+          ...base,
+          MAIL_FROM: from,
+          RESEND_API_KEY: key,
+        });
+        expect(!result.success && result.error).toEqual([
+          { key: 'MAIL_FROM', reason: 'Name <address> or address' },
+        ]);
       }
     });
 
-    it('requires RESEND_API_KEY in production', () => {
-      const result = parseEnv({ ...base, ...HTTPS, NODE_ENV: 'production' });
-      expect(!result.success && result.error).toEqual([
-        { key: 'RESEND_API_KEY', reason: 'Required in production' },
-      ]);
-      expect(
-        parseEnv({ ...base, ...HTTPS, NODE_ENV: 'production', RESEND_API_KEY })
-          .success,
-      ).toBe(true);
-    });
+    it.each(['development', 'test', 'production'])(
+      'needs neither mail key in %s',
+      (NODE_ENV) => {
+        const { MAIL_FROM: _, ...noMail } = base;
+        const result = parseEnv({ ...noMail, ...HTTPS, NODE_ENV });
+        if (!result.success) throw new Error('expected success');
+        expect(result.data.MAIL_FROM).toBeUndefined();
+        expect(result.data.RESEND_API_KEY).toBeUndefined();
+      },
+    );
 
-    it('reports a missing production key with the other bad keys', () => {
-      const result = parseEnv({ NODE_ENV: 'production' });
-      expect(!result.success && result.error.map((i) => i.key)).toContain(
-        'RESEND_API_KEY',
-      );
+    it.each(['development', 'production'])(
+      'needs a sender with a key in %s',
+      (NODE_ENV) => {
+        const live = { ...base, ...HTTPS, NODE_ENV, RESEND_API_KEY };
+        const result = parseEnv({ ...live, MAIL_FROM: undefined });
+        expect(!result.success && result.error).toEqual([
+          { key: 'MAIL_FROM', reason: 'Required with RESEND_API_KEY' },
+        ]);
+        expect(parseEnv(live).success).toBe(true);
+      },
+    );
+
+    it('reports a missing sender with the other bad keys', () => {
+      const result = parseEnv({ RESEND_API_KEY, PORT: 'abc' });
+      const keys = !result.success && result.error.map((i) => i.key);
+      expect(keys).toContain('PORT');
+      expect(keys).toContain('MAIL_FROM');
     });
 
     it.each([
@@ -359,6 +370,45 @@ describe('parseEnv', () => {
       const result = parseEnv({ ...prod, RATE_LIMITS_ENABLED: 'false' });
       expect(!result.success && result.error).toEqual([
         { key: 'RATE_LIMITS_ENABLED', reason: 'Must be true in production' },
+      ]);
+    });
+
+    it('may be switched off on staging', () => {
+      const result = parseEnv({
+        ...prod,
+        IS_STAGING: 'true',
+        RATE_LIMITS_ENABLED: 'false',
+      });
+      expect(result.success && result.data.RATE_LIMITS_ENABLED).toBe(false);
+    });
+  });
+
+  describe('IS_STAGING', () => {
+    const staging = {
+      ...base,
+      ...HTTPS,
+      NODE_ENV: 'production',
+      IS_STAGING: 'true',
+    };
+
+    it('leaves the limits on by default', () => {
+      const result = parseEnv(staging);
+      expect(result.success && result.data.RATE_LIMITS_ENABLED).toBe(true);
+    });
+
+    it.each([
+      ['MATCH_POOL_INCLUDE_UNSCORED', 'true'],
+      ['BETTER_AUTH_URL', 'http://api.lineup.gg'],
+      ['WEB_APP_URL', 'http://app.lineup.gg'],
+    ])('loosens nothing else: %s', (key, value) => {
+      const result = parseEnv({ ...staging, [key]: value });
+      expect(!result.success && result.error.map((i) => i.key)).toEqual([key]);
+    });
+
+    it('rejects a value that is not a boolean', () => {
+      const result = parseEnv({ ...base, IS_STAGING: 'maybe' });
+      expect(!result.success && result.error.map((i) => i.key)).toEqual([
+        'IS_STAGING',
       ]);
     });
   });

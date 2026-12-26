@@ -57,7 +57,7 @@ This todo file is for developer-side use.
 - [ ] **Phase B26 — Indexes & Performance**: Measure the pool query, which reloads every match per solo start, on real data; cache or index it.
 - [ ] **Phase B44 — Observability**: Sentry, structured logs, health checks and draw-rate instrumentation.
 - [ ] **Phase B44b — Account Basics**: Account deletion. Password reset waits for a custom domain (Deferred).
-- [ ] **Phase B45 — Deployment**: No custom domain: `COOKIE_DOMAIN` unset, `WEB_APP_URL` on Vercel, real client IPs behind the web proxy. Host with `migrate deploy` before start, staging env, `production` data load, unsaved games flushed on shutdown.
+- [ ] **Phase B45 — Deployment**: No custom domain: `COOKIE_DOMAIN` unset, `WEB_APP_URL` on Vercel, real client IPs behind the web proxy. Email off without a key: `RESEND_API_KEY` optional in production, `MAIL_FROM` required only with it, and a no-op mailer that logs no address or link. Host with `migrate deploy` before start, staging env, `production` data load with its own public `images` bucket and `ASSET_BASE_URL` pointing at it (real crests, photos and logos shown), unsaved games flushed on shutdown.
 - [ ] **Phase B46 — Redis Swap**: Move queue, sessions and rate limits to Upstash behind the same interfaces. Optional: only for a second instance.
 
 ---

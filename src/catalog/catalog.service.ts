@@ -7,7 +7,7 @@ import {
   topClubs,
 } from '@/catalog/overview.js';
 import { SHOWCASE_SELECT, toShowcase } from '@/catalog/showcase-view.js';
-import { CLOCK, type Clock } from '@/common/clock.js';
+import { Cached } from '@/common/cached.js';
 import { ENV } from '@/config/config.module.js';
 import type { Env } from '@/config/env.schema.js';
 import type {
@@ -25,18 +25,11 @@ import { PrismaService } from '@/prisma/prisma.service.js';
 
 const EMPTY_FIGURES = overviewFigures([]);
 
-// A scraper load shows within this (D3)
-export const OVERVIEW_TTL_MS = 5 * 60_000;
-
-type BuiltOverview = { overview: CatalogOverview; builtAt: number };
-
 @Injectable()
 export class CatalogService {
   private readonly logger = new Logger('Catalog');
-  // Logged once per reason, not per read (D4)
-  private showcaseFault: string | null = null;
-  private built: BuiltOverview | null = null;
-  private building: Promise<CatalogOverview> | null = null;
+  private readonly options: Cached<FilterOptions>;
+  private readonly built: Cached<CatalogOverview>;
 
   constructor(
     private readonly selector: MatchSelectorService,
@@ -44,11 +37,21 @@ export class CatalogService {
     @Inject(ENV) private readonly env: Env,
     private readonly keys: PlayerKeysService,
     @Inject(SHOWCASE) private readonly showcaseSpec: ShowcaseSpec,
-    @Inject(CLOCK) private readonly clock: Clock,
-  ) {}
+  ) {
+    this.options = new Cached(() => this.buildFilterOptions());
+    this.built = new Cached(() => this.buildOverview());
+  }
+
+  filterOptions(): Promise<FilterOptions> {
+    return this.options.get();
+  }
+
+  overview(): Promise<CatalogOverview> {
+    return this.built.get();
+  }
 
   // Only what the pool can serve; never every row
-  async filterOptions(): Promise<FilterOptions> {
+  private async buildFilterOptions(): Promise<FilterOptions> {
     const candidates = await this.selector.candidates();
     const coverage = poolCoverage(candidates);
     if (coverage.competitionIds.length === 0) {
@@ -90,24 +93,6 @@ export class CatalogService {
       ),
       era: coverage.era,
     };
-  }
-
-  // Kept 5 minutes; one build at a time (D3)
-  overview(): Promise<CatalogOverview> {
-    const startedAt = this.clock.now();
-    if (this.built && startedAt - this.built.builtAt < OVERVIEW_TTL_MS) {
-      return Promise.resolve(this.built.overview);
-    }
-    // A failed build keeps nothing; the next retries
-    this.building ??= this.buildOverview()
-      .then((overview) => {
-        this.built = { overview, builtAt: startedAt };
-        return overview;
-      })
-      .finally(() => {
-        this.building = null;
-      });
-    return this.building;
   }
 
   // The pool's figures; the showcase is never in it
@@ -173,14 +158,8 @@ export class CatalogService {
       this.env.ASSET_BASE_URL,
       (id) => this.keys.keyOf(id),
     );
-    this.noteShowcase('reason' in view ? view.reason : null);
-    return 'showcase' in view ? view.showcase : null;
-  }
-
-  private noteShowcase(fault: string | null): void {
-    if (fault === this.showcaseFault) return;
-    if (fault) this.logger.warn(`Showcase off: ${fault}`);
-    else this.logger.log('Showcase back on');
-    this.showcaseFault = fault;
+    if ('showcase' in view) return view.showcase;
+    this.logger.warn(`Showcase off: ${view.reason}`);
+    return null;
   }
 }

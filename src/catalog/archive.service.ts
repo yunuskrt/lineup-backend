@@ -6,7 +6,7 @@ import {
   toArchiveEntry,
 } from '@/catalog/archive.js';
 import { ApiException } from '@/common/api-exception.js';
-import { CLOCK, type Clock } from '@/common/clock.js';
+import { Cached } from '@/common/cached.js';
 import { ENV } from '@/config/config.module.js';
 import type { Env } from '@/config/env.schema.js';
 import type { ArchivePage, ArchiveQuery } from '@/contract/catalog.js';
@@ -17,52 +17,29 @@ import {
 } from '@/matches/match-refs.js';
 import { PrismaService } from '@/prisma/prisma.service.js';
 
-// As the overview: new data shows within this
-export const ARCHIVE_TTL_MS = 5 * 60_000;
-
 export const ARCHIVE_MESSAGES = {
   proRequired: 'Browsing the match archive needs Pro.',
   badCursor: 'That page link is no longer valid.',
 } as const;
 
-type BuiltIndex = { entries: ArchiveEntry[]; builtAt: number };
-
 @Injectable()
 export class ArchiveService {
-  private built: BuiltIndex | null = null;
-  private building: Promise<ArchiveEntry[]> | null = null;
+  private readonly index: Cached<ArchiveEntry[]>;
 
   constructor(
     private readonly selector: MatchSelectorService,
     private readonly prisma: PrismaService,
     @Inject(ENV) private readonly env: Env,
-    @Inject(CLOCK) private readonly clock: Clock,
-  ) {}
+  ) {
+    this.index = new Cached(() => this.build());
+  }
 
   async page(query: ArchiveQuery): Promise<ArchivePage> {
-    const page = archivePage(await this.index(), query);
+    const page = archivePage(await this.index.get(), query);
     if (!page) {
       throw new ApiException('invalid_input', ARCHIVE_MESSAGES.badCursor);
     }
     return page;
-  }
-
-  // Kept 5 minutes; one build at a time
-  private index(): Promise<ArchiveEntry[]> {
-    const startedAt = this.clock.now();
-    if (this.built && startedAt - this.built.builtAt < ARCHIVE_TTL_MS) {
-      return Promise.resolve(this.built.entries);
-    }
-    // A failed build keeps nothing; the next retries
-    this.building ??= this.build()
-      .then((entries) => {
-        this.built = { entries, builtAt: startedAt };
-        return entries;
-      })
-      .finally(() => {
-        this.building = null;
-      });
-    return this.building;
   }
 
   // The selector's pool: what R13 accepts

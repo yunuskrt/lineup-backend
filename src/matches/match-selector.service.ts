@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Cached } from '@/common/cached.js';
 import { ENV } from '@/config/config.module.js';
 import type { Env } from '@/config/env.schema.js';
 import { SQUAD_SIZE } from '@/contract/constants.js';
@@ -86,6 +87,7 @@ export class MatchSelectorService {
   private readonly includeUnscored: boolean;
   // Its XI is public on the landing page
   private readonly excludedSlugs: readonly string[];
+  private readonly pool: Cached<readonly PoolCandidate[]>;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -94,9 +96,15 @@ export class MatchSelectorService {
   ) {
     this.includeUnscored = env.MATCH_POOL_INCLUDE_UNSCORED;
     this.excludedSlugs = [showcase.matchSlug];
+    this.pool = new Cached(() => this.readPool());
   }
 
-  async candidates(): Promise<PoolCandidate[]> {
+  // Read once: new data needs a restart (B26)
+  candidates(): Promise<readonly PoolCandidate[]> {
+    return this.pool.get();
+  }
+
+  private async readPool(): Promise<readonly PoolCandidate[]> {
     const rows = await this.prisma.match.findMany({
       where: poolWhere(this.includeUnscored, this.excludedSlugs),
       select: CANDIDATE_SELECT,
@@ -105,7 +113,7 @@ export class MatchSelectorService {
     return rows.flatMap((row) => toCandidate(row) ?? []);
   }
 
-  // R13: one match, under the pool's own rules
+  // R13: one match, the pool's rules, never cached
   async isPlayable(matchId: string): Promise<boolean> {
     if (!UUID.test(matchId)) return false;
     const row = await this.prisma.match.findFirst({

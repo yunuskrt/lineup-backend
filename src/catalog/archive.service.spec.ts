@@ -1,15 +1,8 @@
-import {
-  ARCHIVE_MESSAGES,
-  ARCHIVE_TTL_MS,
-  ArchiveService,
-} from '@/catalog/archive.service.js';
+import { ARCHIVE_MESSAGES, ArchiveService } from '@/catalog/archive.service.js';
 import { ApiException } from '@/common/api-exception.js';
-import type { Clock } from '@/common/clock.js';
 import type { Env } from '@/config/env.schema.js';
 import type { MatchSelectorService } from '@/matches/match-selector.service.js';
 import type { PrismaService } from '@/prisma/prisma.service.js';
-
-const T0 = 1_000_000;
 
 const club = (id: string) => ({
   id,
@@ -41,7 +34,6 @@ const candidate = (matchId: string, clubIds: [string, string]) => ({
 });
 
 function setup() {
-  const clock: Clock & { at: number } = { at: T0, now: () => clock.at };
   const candidates = vi
     .fn()
     .mockResolvedValue([
@@ -64,9 +56,8 @@ function setup() {
       clubAlias: { findMany: aliases },
     } as unknown as PrismaService,
     {} as Env,
-    clock,
   );
-  return { service, clock, candidates, findMany, aliases };
+  return { service, candidates, findMany, aliases };
 }
 
 const ALL = { limit: 20 };
@@ -93,16 +84,11 @@ describe('ArchiveService', () => {
     expect(page.entries.map((e) => e.id)).toEqual(['m-1']);
   });
 
-  it('keeps the index 5 minutes, then rebuilds', async () => {
+  it('builds the index once and keeps it', async () => {
     const ctx = setup();
     await ctx.service.page(ALL);
-    ctx.clock.at = T0 + ARCHIVE_TTL_MS - 1;
     await ctx.service.page(ALL);
     expect(ctx.candidates).toHaveBeenCalledTimes(1);
-
-    ctx.clock.at = T0 + ARCHIVE_TTL_MS;
-    await ctx.service.page(ALL);
-    expect(ctx.candidates).toHaveBeenCalledTimes(2);
   });
 
   it('builds once for concurrent calls', async () => {

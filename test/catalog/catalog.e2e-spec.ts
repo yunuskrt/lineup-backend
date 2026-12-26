@@ -204,7 +204,6 @@ describe('CatalogService over a rolled-back pool (e2e)', () => {
         env,
         new PlayerKeysService({ BETTER_AUTH_SECRET: 'catalog-e2e' } as Env),
         LANDING_SHOWCASE,
-        { now: () => Date.now() },
       );
       const options = await catalog.filterOptions();
       return { ids, listed: options.competitions.map((c) => c.id) };

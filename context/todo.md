@@ -54,7 +54,7 @@ This todo file is for developer-side use.
 - [x] **Phase B20 — Lineup Ingest**: Built in the scraper repo as S11.
 - [x] **Phase B21 — Guessability Gate**: Built in the scraper repo as S13.
 - [x] **Phase B22 — Pool QA Report**: Built in the scraper repo, inside the S19 dashboard.
-- [ ] **Phase B26 — Indexes & Performance**: Measure the pool query, which reloads every match per solo start, on real data; cache or index it.
+- [x] **Phase B26 — Indexes & Performance**: Measure the pool query, which reloads every match per solo start, on real data; cache or index it.
 - [ ] **Phase B44 — Observability**: Sentry, structured logs, health checks and draw-rate instrumentation.
 - [ ] **Phase B44b — Account Basics**: Account deletion. Password reset waits for a custom domain (Deferred).
 - [ ] **Phase B45 — Deployment**: No custom domain: `COOKIE_DOMAIN` unset, `WEB_APP_URL` on Vercel, real client IPs behind the web proxy. Email off without a key: `RESEND_API_KEY` optional in production, `MAIL_FROM` required only with it, and a no-op mailer that logs no address or link. Host with `migrate deploy` before start, staging env, `production` data load with its own public `images` bucket and `ASSET_BASE_URL` pointing at it (real crests, photos and logos shown), unsaved games flushed on shutdown.

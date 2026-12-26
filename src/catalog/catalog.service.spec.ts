@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { CatalogService, OVERVIEW_TTL_MS } from '@/catalog/catalog.service.js';
+import { CatalogService } from '@/catalog/catalog.service.js';
 import {
   HOME_SLUGS,
   showcaseRow,
@@ -42,12 +42,13 @@ describe('CatalogService', () => {
       env as Env,
       keys as PlayerKeysService,
       LANDING_SHOWCASE,
-      { now: () => 0 },
     );
-  const service = catalog({});
+  // Each case needs its own: options are kept
+  let service: CatalogService;
 
   beforeEach(() => {
     vi.resetAllMocks();
+    service = catalog({});
     selector.candidates.mockResolvedValue([
       candidate('m1', 'comp-1', ['club-1', 'club-2'], 2004),
       candidate('m2', 'comp-2', ['club-2', 'club-3'], 2018),
@@ -73,6 +74,13 @@ describe('CatalogService', () => {
       where: { id: { in: ['club-1', 'club-2', 'club-3'] } },
       select: { id: true, name: true, shortName: true, crestKey: true },
     });
+  });
+
+  it('builds the options once and keeps them', async () => {
+    const first = await service.filterOptions();
+    selector.candidates.mockResolvedValue([]);
+    await expect(service.filterOptions()).resolves.toBe(first);
+    expect(prisma.club.findMany).toHaveBeenCalledTimes(1);
   });
 
   it('sorts by name and maps refs with no crest', async () => {
@@ -182,8 +190,7 @@ describe('CatalogService.overview', () => {
     match: { findMany: vi.fn(), findUnique: vi.fn() },
     $queryRaw: vi.fn(),
   };
-  let now = 0;
-  // Each holds its own cache and last reason
+  // Each holds its own cache
   const overviewService = (spec = LANDING_SHOWCASE) =>
     new CatalogService(
       selector as unknown as MatchSelectorService,
@@ -191,14 +198,8 @@ describe('CatalogService.overview', () => {
       {} as Env,
       keys as PlayerKeysService,
       spec,
-      { now: () => now },
     );
-  // Past the cache, so the next read rebuilds
-  const expire = () => {
-    now += OVERVIEW_TTL_MS;
-  };
   const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
-  const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
 
   afterAll(() => {
     vi.restoreAllMocks();
@@ -232,7 +233,6 @@ describe('CatalogService.overview', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    now = 0;
     selector.candidates.mockResolvedValue([
       candidate('m1', 'comp-1', ['club-1', 'club-2'], 2004),
     ]);
@@ -295,18 +295,13 @@ describe('CatalogService.overview', () => {
   });
 
   describe('cache', () => {
-    it('answers from memory until the five minutes pass', async () => {
+    it('keeps the first build, whatever changes after', async () => {
       const service = overviewService();
       const first = await service.overview();
-      now += OVERVIEW_TTL_MS - 1;
+      selector.candidates.mockResolvedValue([]);
       await expect(service.overview()).resolves.toBe(first);
       expect(selector.candidates).toHaveBeenCalledTimes(1);
       expect(prisma.match.findUnique).toHaveBeenCalledTimes(1);
-
-      now += 1;
-      const second = await service.overview();
-      expect(second).not.toBe(first);
-      expect(selector.candidates).toHaveBeenCalledTimes(2);
     });
 
     it('builds once for concurrent requests', async () => {
@@ -330,64 +325,33 @@ describe('CatalogService.overview', () => {
       });
       expect(selector.candidates).toHaveBeenCalledTimes(2);
     });
-
-    it('shows a pool change after a rebuild', async () => {
-      const service = overviewService();
-      await service.overview();
-      selector.candidates.mockResolvedValue([]);
-      await expect(service.overview()).resolves.toMatchObject({
-        counts: { matches: 1 },
-      });
-      expire();
-      await expect(service.overview()).resolves.toMatchObject({
-        counts: { matches: 0 },
-      });
-    });
   });
 
-  it('warns once per reason, again on a new one, and once on recovery', async () => {
-    const service = overviewService({
+  it('warns when the showcase is off, naming the reason', async () => {
+    await overviewService({
       ...LANDING_SHOWCASE,
       matchSlug: 'gone',
-    });
-    await service.overview();
-    expire();
-    await service.overview();
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn).toHaveBeenLastCalledWith(
-      'Showcase off: match gone is not loaded',
-    );
+    }).overview();
+    expect(warn.mock.calls).toEqual([
+      ['Showcase off: match gone is not loaded'],
+    ]);
+  });
 
+  it('shows the showcase and logs nothing when its data is whole', async () => {
+    prisma.match.findUnique.mockResolvedValue(showcaseRow());
+    const { showcase } = await overviewService().overview();
+    expect(showcase?.players).toHaveLength(11);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('turns the showcase off for a broken XI', async () => {
     prisma.match.findUnique.mockResolvedValue(
       showcaseRow([showcaseTeam('home', HOME_SLUGS, 10)]),
     );
-    expire();
-    await service.overview();
-    expect(warn).toHaveBeenCalledTimes(2);
-    expect(warn).toHaveBeenLastCalledWith(
+    const { showcase } = await overviewService().overview();
+    expect(showcase).toBeNull();
+    expect(warn).toHaveBeenCalledWith(
       'Showcase off: home side has no formation or no opponent',
     );
-    expect(log).not.toHaveBeenCalled();
-
-    prisma.match.findUnique.mockResolvedValue(showcaseRow());
-    expire();
-    const { showcase } = await service.overview();
-    expire();
-    await service.overview();
-    expect(showcase?.players).toHaveLength(11);
-    expect(log).toHaveBeenCalledTimes(1);
-    expect(log).toHaveBeenCalledWith('Showcase back on');
-    expect(warn).toHaveBeenCalledTimes(2);
-  });
-
-  it('logs nothing while the showcase stays on', async () => {
-    prisma.match.findUnique.mockResolvedValue(showcaseRow());
-    const service = overviewService();
-    await service.overview();
-    expire();
-    await service.overview();
-    expect(prisma.match.findUnique).toHaveBeenCalledTimes(2);
-    expect(warn).not.toHaveBeenCalled();
-    expect(log).not.toHaveBeenCalled();
   });
 });

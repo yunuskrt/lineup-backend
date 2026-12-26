@@ -282,7 +282,6 @@ describe('The archive over a rolled-back pool (e2e)', () => {
         new MatchSelectorService(db, env, SPEC),
         db,
         env,
-        { now: () => Date.now() },
       );
       const ofQuery = async (q: string) =>
         (await archive.page({ q, limit: 50 })).entries.map((e) => e.id);

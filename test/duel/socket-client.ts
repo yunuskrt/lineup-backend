@@ -110,6 +110,9 @@ export async function connectGuest(
   return { id, handle, cookie, token, socket };
 }
 
+// Several duels can save while the cleanup runs
+const CLEANUP_TIMEOUT_MS = 10_000;
+
 // A duel saves after finished: retry past a late one
 export async function removeGuests(prisma: PrismaService, ids: string[]) {
   await vi.waitFor(async () => {
@@ -117,5 +120,5 @@ export async function removeGuests(prisma: PrismaService, ids: string[]) {
       where: { participants: { some: { userId: { in: ids } } } },
     });
     await prisma.user.deleteMany({ where: { id: { in: ids } } });
-  });
+  }, CLEANUP_TIMEOUT_MS);
 }

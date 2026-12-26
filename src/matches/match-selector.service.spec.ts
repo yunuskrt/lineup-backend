@@ -167,6 +167,32 @@ describe('MatchSelectorService', () => {
   });
 });
 
+describe('MatchSelectorService pool cache (B26)', () => {
+  it('reads the pool once for every pick and check', async () => {
+    const { prisma, service } = serviceWith(false);
+    prisma.match.findMany.mockResolvedValue([row('m1')]);
+    await Promise.all([service.select(ALL), service.check(ALL)]);
+    await service.select(ALL);
+    expect(prisma.match.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps that pool, whatever changes after', async () => {
+    const { prisma, service } = serviceWith(false);
+    prisma.match.findMany.mockResolvedValue([row('m1')]);
+    await service.candidates();
+    prisma.match.findMany.mockResolvedValue([row('m2')]);
+    await expect(service.select(ALL)).resolves.toEqual({ matchId: 'm1' });
+  });
+
+  it('reads it again after a failed read', async () => {
+    const { prisma, service } = serviceWith(false);
+    prisma.match.findMany.mockRejectedValueOnce(new Error('down'));
+    await expect(service.select(ALL)).rejects.toThrow('down');
+    prisma.match.findMany.mockResolvedValue([row('m1')]);
+    await expect(service.select(ALL)).resolves.toEqual({ matchId: 'm1' });
+  });
+});
+
 describe('MatchSelectorService.isPlayable (R13)', () => {
   const ID = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 
@@ -182,6 +208,17 @@ describe('MatchSelectorService.isPlayable (R13)', () => {
         },
       }),
     );
+  });
+
+  it('queries every time, never the cached pool', async () => {
+    const { prisma, service } = serviceWith(false);
+    prisma.match.findMany.mockResolvedValue([row(ID)]);
+    await service.candidates();
+
+    expect(await service.isPlayable(ID)).toBe(false);
+    prisma.match.findFirst.mockResolvedValue(row(ID));
+    expect(await service.isPlayable(ID)).toBe(true);
+    expect(prisma.match.findFirst).toHaveBeenCalledTimes(2);
   });
 
   it('is false for a match outside the pool', async () => {

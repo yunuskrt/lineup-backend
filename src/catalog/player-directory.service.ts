@@ -18,7 +18,8 @@ import { PrismaService } from '@/prisma/prisma.service.js';
 const gzipAsync = promisify(gzip);
 const brotliAsync = promisify(brotliCompress);
 
-const BROTLI_QUALITY = 11;
+// 11 is 9% smaller but takes 30 times the CPU
+const BROTLI_QUALITY = 9;
 
 export type BuiltDirectory = {
   readonly version: string;

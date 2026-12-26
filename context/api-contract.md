@@ -245,6 +245,8 @@ The web only checks password **length**. The backend owns the password policy.
 | `clubs` | `ClubRef[]`, by name: every pool club |
 | `era` | `{ from, to }`, the covered season range |
 
+Read from the match pool, which the server keeps until a restart (B26), so new data shows after one.
+
 **`CompetitionOption`** (R3a). The pool's view of one competition, so a client can narrow the club and era pickers to it.
 
 | Field | Type | Rule |
@@ -277,7 +279,7 @@ The `Filters` request is unchanged: `competitionIds` is still an array, and any 
 
 CORS allows `If-None-Match` and exposes `ETag`, so a client can revalidate through the browser cache or by hand.
 
-**`CatalogOverview`** (R7). What the playable pool holds, for a home or landing screen. **Public** (no session), rate-limited with the `catalog` limit (60 a minute). Every figure is over the matches the selector can serve, the same pool `FilterOptions` reads; the showcase match is never one of them. Dataset figures only: no community activity, no memorability score (HC 20). The server keeps the built overview for **5 minutes**, so new data shows within that.
+**`CatalogOverview`** (R7). What the playable pool holds, for a home or landing screen. **Public** (no session), rate-limited with the `catalog` limit (60 a minute). Every figure is over the matches the selector can serve, the same pool `FilterOptions` reads; the showcase match is never one of them. Dataset figures only: no community activity, no memorability score (HC 20). The server builds it once after a start and keeps it (B26), so new data shows after a restart.
 
 | Field | Type | Rule |
 | --- | --- | --- |
@@ -330,7 +332,7 @@ CORS allows `If-None-Match` and exposes `ETag`, so a client can revalidate throu
 | Paging | Pass `nextCursor` back as `cursor`; `null` on the last page. No repeats or gaps. A cursor that isn't one of ours is `invalid_input` |
 | `q` | Normalized as guesses are (diacritics, Turkish letters, case), then split into words. **Every word must be the start of a word** in the match's text: both clubs' names, short names and aliases, the competition, the season (`2004-05` also reads as `2004` and `2005`) and the match's year. **Never the nickname** (R15), though `nickname` is still sent. "milan 2005" works; "barc" finds Barcelona; "ter" doesn't find Inter; "istanbul" doesn't find the Miracle of Istanbul |
 | Never sent | Lineups, players, sides, formations, memorability scores |
-| Freshness | The server keeps its index 5 minutes |
+| Freshness | The server builds its index once after a start and keeps it (B26), so new matches show after a restart |
 | Rate limit | `catalog` (60 a minute) |
 
 **`SoloAllowance`** (R11). Today's solo runs, for "N of 5 solo runs left today". Any session, guests included; `default` rate limit.

@@ -230,9 +230,7 @@ describe('The showcase over a rolled-back match (e2e)', () => {
     const keys = new PlayerKeysService(env);
     return {
       selector,
-      catalog: new CatalogService(selector, db, env, keys, spec, {
-        now: () => Date.now(),
-      }),
+      catalog: new CatalogService(selector, db, env, keys, spec),
     };
   }
 
@@ -281,7 +279,7 @@ describe('The showcase over a rolled-back match (e2e)', () => {
     expect(showcase?.demo.miss?.name).toBe('Overview Player 20');
 
     // Never served: no candidate, no option
-    const matchIds = (list: { matchId: string }[]) =>
+    const matchIds = (list: readonly { matchId: string }[]) =>
       list.map((c) => c.matchId);
     expect(matchIds(result.candidates)).not.toContain(result.built.matchId);
     expect(matchIds(result.served.candidates)).toContain(result.built.matchId);

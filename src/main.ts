@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from '@/app.module.js';
+import { CatalogWarmupService } from '@/catalog/catalog-warmup.service.js';
 import { applyCors } from '@/config/cors.js';
 import { loadEnv } from '@/config/load-env.js';
 import { formatEnvIssues } from '@/config/parse-env.js';
@@ -30,6 +31,8 @@ async function bootstrap() {
   app.useWebSocketAdapter(new LineupIoAdapter(app, env.data));
   setupDocs(app);
   await app.listen(env.data.PORT);
+  // Now, not in the middle of a duel (B26)
+  void app.get(CatalogWarmupService).run();
 }
 
 try {

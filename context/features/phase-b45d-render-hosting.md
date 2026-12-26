@@ -12,7 +12,7 @@ Not Started
 - **Staging service**, as in Staging
 - **Checked on the real server** (Verification), with the results recorded here
 - **Older docs corrected:** `context/docs/auth-setup.md` § Step 11 (Staging) says a web app on `*.vercel.app` can't stay signed in. With W35's `/api` rewrite the browser sees one site, so it can. `scraper-repo-setup.md` still names Railway and Fly.io
-- **Checklist updated**, `../lineup-web/context/docs/deployment-checklist.md`: step 16 gains `PROXY_SECRET`, the build and start commands and the health path; `TRUST_PROXY_HOPS=1`; step 28 points at `deployment.md`; Vercel's variables gain the secret
+- **Checklist updated**, `../lineup-web/context/docs/deployment-checklist.md`: step 20 gains `PROXY_SECRET`, the build and start commands and the health path; `TRUST_PROXY_HOPS=1`; steps 19 and 20 point at `deployment.md`; Vercel's variables gain the secret
 
 This phase is mostly settings and checks. Code changes only if a check fails.
 

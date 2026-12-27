@@ -503,7 +503,7 @@ Every command is acked with the §2 envelope, `data` empty. **Outcomes arrive as
 | `disconnected` | `ConnectionState` | **Your own** connection state (reconnecting, then back, or forfeited) |
 | `roomCreated` | `RoomState` | To the creator, after an accepted `room:create` (R6) |
 | `roomExpired` | `RoomExpiry` | To the creator, 10 minutes after `roomCreated` if no one joined. The room is gone and its code is free |
-| `error` | `ApiError` | Errors outside a command ack, e.g. `empty_pool` after the flip, or `rate_limited`. Also when the server shuts down (B45c): `server_error`, "The server restarted, so this duel doesn't count.", to both players, from `paired` on. The duel is over and never saved, no `finished` follows, and the sockets close next |
+| `error` | `ApiError` | Errors outside a command ack, e.g. `empty_pool` after the flip, or `rate_limited`. Also when the server shuts down (B45c): `server_error`, "The server restarted, so this duel doesn't count.", to both players, from `paired` on. The duel is over and never saved, no `finished` follows, and the sockets close next. **Don't rely on it:** on Render it never arrived (B45d). The player's connection just drops, and after a reconnect no `matchReady` follows |
 
 ### Duel payload types
 

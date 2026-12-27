@@ -301,14 +301,16 @@ curl -s -H 'Origin: https://evil.example' -X POST http://localhost:8080/auth/gue
 
 Leave it **unset** in development: the cookie stays on `localhost`, and `localhost:3000` and `localhost:8080` count as the same site, so the browser sends it.
 
-In production, with the API on `api.lineup.gg` and the web app on `app.lineup.gg`:
+**At launch: unset, on staging and production too.** There is no custom domain. The web app on `*.vercel.app` passes `/api` requests on to the API on `*.onrender.com` (W35), so the browser sees one site and the session cookie belongs to the web app's address. A browser that calls the `*.onrender.com` address directly crosses sites: the `SameSite=Lax` cookie isn't sent, and nobody stays signed in.
+
+**Later, with a custom domain,** the API on `api.lineup.gg` and the web app on `app.lineup.gg`:
 
 - **Unset (host-only):** the browser still sends the API's cookie on the web app's requests, because both are on `lineup.gg`. This is enough for everything the web app does through the API.
 - **`COOKIE_DOMAIN="lineup.gg"`:** the cookie also reaches the Next.js server on `app.lineup.gg`, so it can read the session for server-side redirects. It also reaches every other subdomain of `lineup.gg`.
 
 The server refuses to boot if `COOKIE_DOMAIN` doesn't cover the hosts of both `BETTER_AUTH_URL` and `WEB_APP_URL`, or isn't a real domain (`lineup.gg`, not `gg` or `https://lineup.gg`).
 
-**Staging:** host it the same way, on one parent domain. A web app on `*.vercel.app` talking to an API on `*.up.railway.app` crosses sites, so `SameSite=Lax` cookies aren't sent and nobody stays signed in.
+The hosting itself is in [deployment.md](deployment.md).
 
 ---
 
@@ -406,7 +408,7 @@ To try a registered user, sign in the same way and read `set-auth-token` from th
 - **B11b:** email verification, set up and tested per [Email Verification](#email-verification). Password reset comes in a later phase.
 - **B13a:** CORS, the origin check and `COOKIE_DOMAIN`, per [CORS & Cookies](#cors--cookies).
 - **B13b:** mobile authenticates with bearer tokens, per [Bearer (mobile)](#bearer-mobile).
-- **B45:** set a new `BETTER_AUTH_SECRET` and the production `BETTER_AUTH_URL` (`https://api.lineup.gg`) on the host.
+- **B45:** a new `BETTER_AUTH_SECRET` and the Render address as `BETTER_AUTH_URL`, for each server. See [deployment.md](deployment.md).
 - **Mobile project:** the `@better-auth/expo` plugin and the app's deep-link scheme.
 
 Social sign-in can be added later. In Better Auth it's a config change plus env keys, with no schema change.

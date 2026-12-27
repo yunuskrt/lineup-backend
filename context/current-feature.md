@@ -76,3 +76,4 @@ Not Started
 - B45b Real Client IPs: PROXY_SECRET marks our proxy, one IP per request
 - B45c Save on Shutdown: runs saved as quit, duels dropped, 20s limit, exit 0
 - Security Updates: 19 of 23 audit findings, 2 crash bugs, e2e port clash
+- B45d Render Hosting: staging and production live, deployment.md

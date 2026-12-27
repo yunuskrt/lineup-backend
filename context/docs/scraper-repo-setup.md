@@ -253,7 +253,7 @@ Four separate repositories, one backend:
 
 | Repo             | Stack               | Role                                                   | Runs on           |
 | ---------------- | ------------------- | ------------------------------------------------------ | ----------------- |
-| `lineup-backend` | NestJS              | REST, auth, Socket.IO, rules engine, schema owner      | Railway / Fly.io  |
+| `lineup-backend` | NestJS              | REST, auth, Socket.IO, rules engine, schema owner      | Render            |
 | `lineup-web`     | Next.js             | Browser client — renders and transmits input           | Vercel            |
 | `lineup-mobile`  | Expo React Native   | iOS + Android client — renders and transmits input     | EAS → both stores |
 | `lineup-scraper` | Python + TypeScript | Offline ETL: extract, transform, load data and images  | A laptop, by hand |

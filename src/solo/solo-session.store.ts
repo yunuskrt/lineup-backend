@@ -56,6 +56,13 @@ export class SoloSessionStore {
     this.runs.delete(id);
   }
 
+  // Every run of theirs, finished or not
+  dropAllOf(userId: string): void {
+    for (const [id, run] of this.runs) {
+      if (run.userId === userId) this.runs.delete(id);
+    }
+  }
+
   evictIdle(now: number): number {
     let evicted = 0;
     for (const [id, run] of this.runs) {

@@ -176,7 +176,7 @@ describe('Scoring & session schema (e2e)', () => {
     expect(read.soloEndReason).toBeNull();
     expect(
       read.participants.map((p) => [
-        p.user.handle,
+        p.user?.handle,
         p.livesRemaining,
         p.duelOutcome,
       ]),

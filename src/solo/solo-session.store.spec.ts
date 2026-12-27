@@ -55,6 +55,19 @@ describe('SoloSessionStore', () => {
     expect(store.activeOf('user-1')).toBeUndefined();
   });
 
+  it("drops a user's every run, and no one else's", () => {
+    const store = new SoloSessionStore();
+    store.save(offeredRun({ id: 'offer' }));
+    store.save({ ...playedRun(), id: 'playing' });
+    store.save({ ...playedRun([QUIT, 100]), id: 'unsaved' });
+    store.save(offeredRun({ id: 'other', userId: 'user-2' }));
+
+    store.dropAllOf('user-1');
+
+    expect(store.unsaved()).toEqual([]);
+    expect(store.open().map((run) => run.id)).toEqual(['other']);
+  });
+
   it('drops a run', () => {
     const store = new SoloSessionStore();
     store.save(offeredRun());

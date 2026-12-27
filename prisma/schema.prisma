@@ -332,7 +332,8 @@ model GameSession {
 model GameParticipant {
   id             String       @id @default(uuid(7)) @db.Uuid
   sessionId      String       @map("session_id") @db.Uuid
-  userId         String       @map("user_id") @db.Uuid
+  // Null once the player deleted their account
+  userId         String?      @map("user_id") @db.Uuid
   seat           Int
   livesRemaining Int          @default(3) @map("lives_remaining")
   duelOutcome    DuelOutcome? @map("duel_outcome")
@@ -340,8 +341,8 @@ model GameParticipant {
   updatedAt      DateTime     @updatedAt @map("updated_at")
 
   session GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  // Restrict: history outlives a careless delete
-  user    User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  // Restrict: only AccountDeletionService lets go
+  user    User?       @relation(fields: [userId], references: [id], onDelete: Restrict)
   rounds  GameRound[]
 
   @@unique([sessionId, seat])

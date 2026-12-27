@@ -219,6 +219,7 @@ Paths are suggestions. Every response body is the envelope from §2, wrapping th
 | 19 | `solo.getAllowance` | `GET /solo/allowance` | — | `SoloAllowance` (R11) |
 | 20 | `catalog.getArchive` | `GET /catalog/matches?q=&competitionId=&clubId=&from=&to=&cursor=&limit=` | `ArchiveQuery` | `ArchivePage` (R12). Pro while `PRO_ENABLED` is on; public while it's off |
 | 21 | — | `GET /health` | — | `Health` (B45a). For the host, not for clients |
+| 22 | — | `POST /auth/delete-account` | `DeleteAccountRequest` | none (`data` empty) (B44b). Clears the session cookie; see *Deleting an account* |
 
 Better Auth (B10) mounts its own routes. Calls 1–6 may map onto them rather than onto these paths; the web only needs the shapes.
 
@@ -229,6 +230,7 @@ Better Auth (B10) mounts its own routes. Calls 1–6 may map onto them rather th
 | `SignInRequest` | `email` (valid email), `password` (8–128 chars) |
 | `SignUpRequest` | `email`, `password` (8–128), `handle` (trimmed, 3–24 chars) |
 | `UpgradeGuestRequest` | same as `SignUpRequest` |
+| `DeleteAccountRequest` (B44b) | `password` (at most 128 chars), optional. Required for a registered account, ignored for a guest, who sends `{}` |
 | `SoloStartRequest` (R13) | Every `Filters` field, plus `matchId` (id), optional. With `matchId` the filters are ignored and that exact match is offered: Pro only (`forbidden` + `reason: 'pro_required'`, "Picking a match needs Pro.", checked before the daily cap), and it must be a match `GET /catalog/matches` can list (`not_found`, "That match isn't in the game.", for an unknown id, the showcase or any match outside the pool). Replays are allowed; the run is a normal run in history and stats. Duels never take it: `filters:submit` and `room:create` drop the key. Also `practice` (boolean), optional (R14): `true` starts a practice run (see *Practice* below). Pro only: `forbidden` + `reason: 'pro_required'`, "Practice needs Pro." (with `matchId` too, this message), checked before the daily cap. Combines with `matchId` |
 | `SoloGuessRequest` | `sessionId` (id), `guess` (trimmed, 1–64 chars) |
 | `HistoryQuery` | `cursor` (id or `null`), `limit` (integer 1–50; web default 20) |
@@ -427,6 +429,7 @@ CORS allows `If-None-Match` and exposes `ETag`, so a client can revalidate throu
 | `guess` | `invalid_input`, `not_found`, `session_over` (run over, or round already ended), `rate_limited` + `retryAfterMs` |
 | `syncSession`, `quit` | `not_found`, `invalid_input` (no side chosen yet) |
 | `getSummary` | `not_found`, `invalid_input`, `forbidden` (run still in progress) |
+| `POST /auth/delete-account` | `unauthorized` (no session), `invalid_input` (password missing or wrong: "That password is incorrect."), `rate_limited` + `retryAfterMs` |
 | `getProfile`, `getHistory` | `unauthorized`; `getHistory` also `invalid_input` |
 | `getPlayerDirectory` | `unauthorized`, `rate_limited` + `retryAfterMs` |
 | `getOverview` | `rate_limited` + `retryAfterMs` |
@@ -434,6 +437,14 @@ CORS allows `If-None-Match` and exposes `ETag`, so a client can revalidate throu
 | `getAllowance` | `unauthorized` |
 | `getArchive` | `invalid_input` (bad query or cursor), `rate_limited` + `retryAfterMs`; with `PRO_ENABLED` on, `unauthorized` and `forbidden` + `reason: 'pro_required'` |
 | Any | `server_error` |
+
+### Deleting an account (B44b)
+
+- **Immediate and final**, for accounts and guests alike. The email and the handle are free to use again at once.
+- **Deleted:** the account, its sign-in sessions, password, stats and solo games. **Kept without the player:** their duels, so the opponent's history and record don't change.
+- **A wrong password is `invalid_input`, never `unauthorized`:** a 401 here only means there is no session. 5 attempts per 15 minutes.
+- **A game in play ends:** a solo run is dropped; a duel counts as a forfeit, so the opponent gets `finished` with `forfeit_win`. The server closes the player's socket.
+- Every session of the account stops working, on every device. A mobile client discards its bearer token.
 
 ### Solo behaviour the web relies on
 

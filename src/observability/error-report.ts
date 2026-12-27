@@ -1,4 +1,5 @@
 export type ReportSource =
+  | 'AccountCleanup'
   | 'Auth'
   | 'CatalogWarmup'
   | 'ContractResponse'

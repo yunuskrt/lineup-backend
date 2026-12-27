@@ -21,6 +21,8 @@ export const RATE_LIMITS = {
   signUp: { limit: 5, ttl: 60 * MINUTE },
   guest: { limit: 10, ttl: 60 * MINUTE },
   upgrade: { limit: 5, ttl: 60 * MINUTE },
+  // Tight: it checks a password
+  deleteAccount: { limit: 5, ttl: 15 * MINUTE },
   token: { limit: 30, ttl: MINUTE },
   catalog: { limit: 60, ttl: MINUTE },
 } as const satisfies Record<string, Limit>;

@@ -4,6 +4,7 @@ import { SYSTEM_CLOCK } from '@/common/clock.js';
 import { SYSTEM_RANDOM } from '@/common/random.js';
 import { RECONNECT_WINDOW_MS, ROOM_WAIT_MS } from '@/contract/constants.js';
 import { ConnectionRegistry } from '@/duel/connection-registry.js';
+import { DuelExitService } from '@/duel/duel-exit.service.js';
 import { DuelNotifier } from '@/duel/duel-notifier.js';
 import {
   DEFAULT_DUEL_RETRY_MS,
@@ -51,6 +52,7 @@ import { MatchesModule } from '@/matches/matches.module.js';
     DuelStartService,
     DuelPlayService,
     DuelPersistenceService,
+    DuelExitService,
     SYSTEM_CLOCK,
     SYSTEM_RANDOM,
     { provide: QUEUE_TIMEOUT_MS, useValue: DEFAULT_QUEUE_TIMEOUT_MS },
@@ -61,6 +63,6 @@ import { MatchesModule } from '@/matches/matches.module.js';
     { provide: ROOM_WAIT, useValue: ROOM_WAIT_MS },
     { provide: ROOM_CODE_PICK, useValue: SECURE_PICK },
   ],
-  exports: [DuelPlayService, DuelPersistenceService],
+  exports: [DuelPlayService, DuelPersistenceService, DuelExitService],
 })
 export class DuelModule {}

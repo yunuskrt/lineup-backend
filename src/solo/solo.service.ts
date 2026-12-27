@@ -241,6 +241,11 @@ export class SoloService {
     }
   }
 
+  // Account deleted: nothing of theirs is saved
+  forget(userId: string): void {
+    this.store.dropAllOf(userId);
+  }
+
   // Shutdown: runs in play end as a quit
   endAll(): number {
     const now = this.clock.now();

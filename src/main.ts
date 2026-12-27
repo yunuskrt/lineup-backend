@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { AccountCleanupService } from '@/account/account-cleanup.service.js';
 import { AppModule } from '@/app.module.js';
 import { CatalogWarmupService } from '@/catalog/catalog-warmup.service.js';
 import { applyCors } from '@/config/cors.js';
@@ -54,7 +55,11 @@ async function bootstrap() {
   setupDocs(app);
   await app.listen(env.data.PORT);
   // Now, not in the middle of a duel (B26)
-  void app.get(CatalogWarmupService).run().then(loadReports);
+  void app
+    .get(CatalogWarmupService)
+    .run()
+    .then(loadReports)
+    .then(() => app.get(AccountCleanupService).start());
 }
 
 try {

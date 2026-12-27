@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { AccountModule } from '@/account/account.module.js';
 import { AuthModule } from '@/auth/auth.module.js';
 import { CatalogModule } from '@/catalog/catalog.module.js';
 import { ContractResponseInterceptor } from '@/common/contract-response.js';
@@ -37,6 +38,7 @@ import { UsersModule } from '@/users/users.module.js';
     CatalogModule,
     SoloModule,
     DuelModule,
+    AccountModule,
     ShutdownModule,
   ],
   providers: [

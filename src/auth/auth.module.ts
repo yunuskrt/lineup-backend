@@ -45,7 +45,7 @@ import { PrismaService } from '@/prisma/prisma.service.js';
     // Global guards run in order: limits need the user
     { provide: APP_GUARD, useClass: RateLimitGuard },
   ],
-  // The handshake (B36) and the room gate (R10)
-  exports: [GatewayTokenService, TierService],
+  // The handshake, the room gate, account deletion
+  exports: [GatewayTokenService, TierService, AuthFlowService],
 })
 export class AuthModule {}

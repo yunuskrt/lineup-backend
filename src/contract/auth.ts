@@ -78,3 +78,11 @@ export const upgradeGuestRequestSchema = signUpRequestSchema
   .extend({})
   .register(contractRegistry, { id: 'UpgradeGuestRequest' });
 export type UpgradeGuestRequest = z.infer<typeof upgradeGuestRequestSchema>;
+
+export const deleteAccountRequestSchema = z
+  .object({
+    // A guest has none; too short is just incorrect
+    password: z.string().max(MAX_PASSWORD_LENGTH).optional(),
+  })
+  .register(contractRegistry, { id: 'DeleteAccountRequest' });
+export type DeleteAccountRequest = z.infer<typeof deleteAccountRequestSchema>;

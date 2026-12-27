@@ -6,6 +6,7 @@ import { reportError } from '@/observability/reporter.js';
 import { PrismaService } from '@/prisma/prisma.service.js';
 import { failureKind, isAlreadySaved } from '@/prisma/save-errors.js';
 import type { PlayedRun } from '@/solo/solo-run.js';
+import { lockLiveUsers } from '@/users/live-users.js';
 import { recordGame } from '@/users/stats-writer.js';
 
 async function write(tx: Prisma.TransactionClient, run: PlayedRun) {
@@ -14,6 +15,9 @@ async function write(tx: Prisma.TransactionClient, run: PlayedRun) {
   const rounds = runRecord(run.firstRound, run.effects);
   const last = rounds.at(-1);
   if (!last) throw new Error(`Run ${run.id} has no ended round`);
+  // A deleted player's run goes with them
+  const live = await lockLiveUsers(tx, [run.userId]);
+  if (!live.has(run.userId)) return;
 
   const session = await tx.gameSession.create({
     data: {
@@ -78,7 +82,7 @@ export class SoloPersistenceService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  // True once the run is in Postgres, now or before
+  // True once there is nothing left to save
   async save(run: PlayedRun): Promise<boolean> {
     try {
       await this.prisma.$transaction((tx) => write(tx, run));

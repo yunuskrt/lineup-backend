@@ -195,6 +195,17 @@ export class AuthFlowService {
     }
   }
 
+  // False too for a user with no password
+  async isPasswordOf(userId: string, password: string): Promise<boolean> {
+    const account = await this.prisma.account.findFirst({
+      where: { userId, providerId: 'credential' },
+      select: { password: true },
+    });
+    if (!account?.password) return false;
+    const { password: hasher } = await this.betterAuth.instance.$context;
+    return hasher.verify({ hash: account.password, password });
+  }
+
   // Already a guest: the same identity comes back
   async continueAsGuest(headers: Headers): Promise<WithCookies<Session>> {
     const { data: current, ...forward } = await this.getSession(headers);

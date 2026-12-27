@@ -16,6 +16,7 @@ import type { Prisma } from '@/generated/prisma/client.js';
 import { reportError } from '@/observability/reporter.js';
 import { PrismaService } from '@/prisma/prisma.service.js';
 import { failureKind, isAlreadySaved } from '@/prisma/save-errors.js';
+import { ERASED_TEXT, lockLiveUsers } from '@/users/live-users.js';
 import { recordGame } from '@/users/stats-writer.js';
 
 export const DUEL_RETRY_MS = Symbol('DUEL_RETRY_MS');
@@ -57,6 +58,9 @@ async function write(tx: Prisma.TransactionClient, duel: FinishedDuel) {
   const rounds = runRecord(duel.firstRound, duel.effects);
   const last = rounds.at(-1);
   if (!last) throw new Error(`Duel ${duel.id} has no ended round`);
+  // A deleted player's seat is saved without them
+  const live = await lockLiveUsers(tx, duel.userIds);
+  const isLive = (seat: Seat) => live.has(duel.userIds[seat]);
 
   const session = await tx.gameSession.create({
     data: {
@@ -70,7 +74,7 @@ async function write(tx: Prisma.TransactionClient, duel: FinishedDuel) {
       endedAt: new Date(last.endedAt),
       participants: {
         create: SEATS.map((seat) => ({
-          userId: duel.userIds[seat],
+          userId: isLive(seat) ? duel.userIds[seat] : null,
           seat,
           livesRemaining: duel.lives[seat],
           duelOutcome: duel.outcomes[seat],
@@ -103,7 +107,7 @@ async function write(tx: Prisma.TransactionClient, duel: FinishedDuel) {
   await tx.guess.createMany({
     data: guesses.map((entry) => ({
       roundId: roundIds.get(entry.round)!,
-      text: entry.text,
+      text: isLive(entry.seat) ? entry.text : ERASED_TEXT,
       outcome: entry.outcome,
       playerId: entry.playerId,
       receivedAt: new Date(entry.receivedAt),
@@ -111,7 +115,7 @@ async function write(tx: Prisma.TransactionClient, duel: FinishedDuel) {
   });
 
   // User-id order: two saves never lock in reverse
-  const seats = [...SEATS].sort((a, b) =>
+  const seats = SEATS.filter(isLive).sort((a, b) =>
     duel.userIds[a].localeCompare(duel.userIds[b]),
   );
   for (const seat of seats) {

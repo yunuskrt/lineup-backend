@@ -1040,6 +1040,18 @@ describe('SoloService', () => {
     });
   });
 
+  it('forgets a deleted player, saving nothing', async () => {
+    const ctx = await playing();
+    ctx.service.forget(ctx.who.id);
+    ctx.clock.at = T0 + 10 * 60_000;
+    await ctx.service.sweep();
+
+    expect(ctx.save).not.toHaveBeenCalled();
+    await expect(
+      ctx.service.sync(ctx.who, ctx.sessionId),
+    ).rejects.toMatchObject({ error: { code: 'not_found' } });
+  });
+
   describe('shutdown', () => {
     async function shutDown(ctx: ReturnType<typeof setup>) {
       const dropped = ctx.service.endAll();

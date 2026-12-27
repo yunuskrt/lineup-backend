@@ -50,7 +50,13 @@ type Stats = { userId: string; values: unknown[] };
 function prismaWith(...failures: unknown[]) {
   const writes: string[] = [];
   const stats: Stats[] = [];
+  const deleted = new Set<string>();
   const tx = {
+    $queryRaw: vi.fn((_: TemplateStringsArray, ids: string[]) =>
+      Promise.resolve(
+        ids.filter((id) => !deleted.has(id)).map((id) => ({ id })),
+      ),
+    ),
     gameSession: {
       create: vi.fn(() => {
         writes.push('session');
@@ -98,7 +104,7 @@ function prismaWith(...failures: unknown[]) {
     { $transaction } as unknown as PrismaService,
     RETRY_MS,
   );
-  return { service, tx, writes, stats, $transaction };
+  return { service, tx, writes, stats, deleted, $transaction };
 }
 
 describe('finishedDuel', () => {
@@ -242,6 +248,48 @@ describe('DuelPersistenceService', () => {
       { userId: 'amy', values: [0, 1, 0, 0, 0, 1, 1] },
       { userId: 'zed', values: [1, 0, 0, 0, 0, 1, 3] },
     ]);
+  });
+
+  it('saves a deleted seat with no user, text or stats', async () => {
+    const { service, tx, stats, deleted } = prismaWith();
+    deleted.add('zed');
+    await expect(service.save(finishedDuel(finishedRoom()))).resolves.toBe(
+      true,
+    );
+
+    expect(tx.gameSession.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          participants: {
+            create: [
+              expect.objectContaining({
+                userId: null,
+                duelOutcome: 'forfeit_win',
+              }),
+              expect.objectContaining({ userId: 'amy', duelOutcome: 'loss' }),
+            ],
+          },
+        }),
+      }),
+    );
+    expect(tx.guess.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({ text: '-', outcome: 'not_in_xi' }),
+        expect.objectContaining({ text: '-', playerId: 'p-alfa' }),
+        expect.objectContaining({ text: 'bravo', playerId: 'p-bravo' }),
+        expect.objectContaining({ text: '-', outcome: 'already_found' }),
+      ],
+    });
+    expect(stats.map((row) => row.userId)).toEqual(['amy']);
+  });
+
+  it('saves a duel whose two players are both deleted', async () => {
+    const { service, stats, deleted } = prismaWith();
+    deleted.add('zed').add('amy');
+    await expect(service.save(finishedDuel(finishedRoom()))).resolves.toBe(
+      true,
+    );
+    expect(stats).toEqual([]);
   });
 
   it('reads a duplicate key as already saved', async () => {

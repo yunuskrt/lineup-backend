@@ -1,4 +1,5 @@
 import {
+  deleteAccountRequestSchema,
   signInRequestSchema,
   signUpRequestSchema,
   upgradeGuestRequestSchema,
@@ -22,6 +23,30 @@ describe('signInRequestSchema', () => {
     ['long password', { ...signUp, password: 'x'.repeat(129) }],
   ])('rejects a %s', (_, body) => {
     expect(signInRequestSchema.safeParse(body).success).toBe(false);
+  });
+});
+
+describe('deleteAccountRequestSchema', () => {
+  // The service answers a short one as incorrect
+  it.each([{}, { password: '' }, { password: 'x' }, signUp])(
+    'accepts %j',
+    (body) => {
+      expect(deleteAccountRequestSchema.safeParse(body).success).toBe(true);
+    },
+  );
+
+  it.each([
+    ['a long password', { password: 'x'.repeat(129) }],
+    ['a password that is no string', { password: 12345678 }],
+    ['no body', undefined],
+  ])('rejects %s', (_, body) => {
+    expect(deleteAccountRequestSchema.safeParse(body).success).toBe(false);
+  });
+
+  it('drops anything else, a user id included', () => {
+    expect(
+      deleteAccountRequestSchema.parse({ password: 'x', userId: 'u-2' }),
+    ).toEqual({ password: 'x' });
   });
 });
 

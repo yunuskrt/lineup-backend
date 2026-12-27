@@ -95,6 +95,13 @@ export class DuelPlayService implements OnModuleDestroy {
     }
   }
 
+  // Account deleted: out at once, with no window
+  leave(userId: string): void {
+    const room = this.playingOf(userId);
+    if (!room) return;
+    this.apply(room, { kind: 'forfeit', seat: seatOf(room, userId) });
+  }
+
   isPlaying(userId: string): boolean {
     return this.playingOf(userId) !== null;
   }

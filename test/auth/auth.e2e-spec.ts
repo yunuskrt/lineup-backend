@@ -256,4 +256,16 @@ describe('Auth endpoints (e2e)', () => {
     }
     expect(res.body.components.schemas).toHaveProperty('SessionOrNull');
   });
+
+  it('documents the account deletion, its body and its session', async () => {
+    const res = await http().get('/docs/openapi.json');
+    const { post } = res.body.paths['/auth/delete-account'];
+    expect(post.requestBody.content['application/json'].schema).toEqual({
+      $ref: '#/components/schemas/DeleteAccountRequest',
+    });
+    expect(post.security).toEqual(
+      expect.arrayContaining([{ session: [] }, { bearer: [] }]),
+    );
+    expect(Object.keys(post.responses)).toContain('401');
+  });
 });

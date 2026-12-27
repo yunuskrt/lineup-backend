@@ -3,12 +3,9 @@ import { ApiBody, ApiTags } from '@nestjs/swagger';
 import { fromNodeHeaders } from 'better-auth/node';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import {
-  AUTH_TOKEN_HEADER,
-  AuthFlowService,
-  type WithCookies,
-} from '@/auth/auth-flow.service.js';
+import { AuthFlowService } from '@/auth/auth-flow.service.js';
 import { Public } from '@/auth/public.decorator.js';
+import { sendCookies } from '@/auth/send-cookies.js';
 import { AUTH_TOKEN_DOC } from '@/auth/session-docs.decorator.js';
 import { ContractResponse } from '@/common/contract-response.js';
 import { LimitPerAccount, RateLimit } from '@/common/rate-limits.js';
@@ -26,16 +23,6 @@ import {
 import { componentRef } from '@/contract/openapi.js';
 
 const headersOf = (req: Request) => fromNodeHeaders(req.headers);
-
-// Forwards the cookie and token; returns the data
-function sendCookies<T>(
-  res: Response,
-  { data, cookies, authToken }: WithCookies<T>,
-): T {
-  if (cookies.length > 0) res.append('Set-Cookie', cookies);
-  if (authToken) res.setHeader(AUTH_TOKEN_HEADER, authToken);
-  return data;
-}
 
 @ApiTags('auth')
 // Each route reads or creates its own session

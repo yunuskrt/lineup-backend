@@ -210,6 +210,45 @@ describe('fromBetterAuth', () => {
   });
 });
 
+describe('isPasswordOf', () => {
+  const findFirst = vi.fn();
+  const verify = vi.fn(
+    ({ hash, password }: { hash: string; password: string }) =>
+      Promise.resolve(hash === `hash of ${password}`),
+  );
+  const service = new AuthFlowService(
+    {
+      instance: { $context: Promise.resolve({ password: { verify } }) },
+    } as unknown as AuthService<Auth>,
+    { account: { findFirst } } as unknown as PrismaService,
+    ENV_STUB,
+  );
+
+  beforeEach(() => {
+    findFirst.mockReset();
+    verify.mockClear();
+  });
+
+  it("checks against that user's own stored hash", async () => {
+    findFirst.mockResolvedValue({ password: 'hash of correct-horse' });
+    expect(await service.isPasswordOf('u-1', 'correct-horse')).toBe(true);
+    expect(await service.isPasswordOf('u-1', 'wrong-horse')).toBe(false);
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { userId: 'u-1', providerId: 'credential' },
+      select: { password: true },
+    });
+  });
+
+  it.each([
+    ['no password account', null],
+    ['an account with no hash', { password: null }],
+  ])('is false for a user with %s', async (_, account) => {
+    findFirst.mockResolvedValue(account);
+    expect(await service.isPasswordOf('u-1', 'correct-horse')).toBe(false);
+    expect(verify).not.toHaveBeenCalled();
+  });
+});
+
 describe('AuthFlowService', () => {
   const api = {
     getSession: vi.fn(),

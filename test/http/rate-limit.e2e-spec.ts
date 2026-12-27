@@ -167,6 +167,27 @@ describe('Rate limits (e2e)', () => {
     });
   });
 
+  it('refuses the 6th password try on a deletion, from any IP', async () => {
+    const upgraded = await http(nextIp())
+      .post('/auth/upgrade')
+      .set('Cookie', await guest())
+      .send({
+        email: 'test-rl-delete@lineup.test',
+        password: 'correct-horse',
+        handle: 'test-rl-delete',
+      });
+    const attempt = (password: string) =>
+      http(nextIp())
+        .post('/auth/delete-account')
+        .set('Cookie', cookieHeader(upgraded))
+        .send({ password });
+    for (let tried = 0; tried < RATE_LIMITS.deleteAccount.limit; tried += 1) {
+      expect((await attempt('wrong-horse')).status).toBe(400);
+    }
+    // Even the right one waits now
+    expectRefused(await attempt('correct-horse'));
+  });
+
   it('refuses the 11th guest from one IP', async () => {
     const ip = nextIp();
     for (let made = 0; made < RATE_LIMITS.guest.limit; made += 1) {

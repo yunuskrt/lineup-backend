@@ -10,9 +10,10 @@ afterEach(dropSink);
 const QUIT = { kind: 'quit' } as const;
 
 // Runs the callback against a recording tx
-function prismaWith(failure?: unknown) {
+function prismaWith(failure?: unknown, live = [{ id: 'user-1' }]) {
   const writes: string[] = [];
   const tx = {
+    $queryRaw: vi.fn(() => Promise.resolve(live)),
     gameSession: {
       create: vi.fn(() => {
         writes.push('session');
@@ -133,6 +134,12 @@ describe('SoloPersistenceService', () => {
       2,
       3,
     ]);
+  });
+
+  it("drops a deleted player's run, with nothing to retry", async () => {
+    const { service, writes } = prismaWith(undefined, []);
+    await expect(service.save(finished())).resolves.toBe(true);
+    expect(writes).toEqual([]);
   });
 
   it('reads a duplicate key as already saved', async () => {

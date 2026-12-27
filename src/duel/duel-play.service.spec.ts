@@ -350,6 +350,26 @@ describe('DuelPlayService', () => {
     });
   });
 
+  describe('leave', () => {
+    it('forfeits at once, opening no window', () => {
+      const ctx = setup();
+      ctx.service.leave('b');
+      expect(ctx.last('a', 'finished')).toMatchObject({
+        outcome: 'forfeit_win',
+      });
+      expect(ctx.eventsOf('a')).not.toContain('opponentConnection');
+      expect(ctx.recorded).toHaveLength(1);
+      expect(ctx.rooms.roomOf('a')).toBeNull();
+    });
+
+    it('does nothing for a player in no duel', () => {
+      const ctx = setup();
+      ctx.service.leave('z');
+      expect(ctx.sent).toEqual([]);
+      expect(ctx.recorded).toEqual([]);
+    });
+  });
+
   describe('a drop', () => {
     it('opens a window and tells the opponent', () => {
       const ctx = setup();

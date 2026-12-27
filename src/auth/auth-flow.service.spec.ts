@@ -18,6 +18,9 @@ import type { Auth } from '@/auth/auth.factory.js';
 import { ApiException, SERVER_ERROR_MESSAGE } from '@/common/api-exception.js';
 import type { Env } from '@/config/env.schema.js';
 import type { PrismaService } from '@/prisma/prisma.service.js';
+import { dropSink, sent, useSink } from '@/observability/reporter.fixtures.js';
+
+afterEach(dropSink);
 
 const refused = (
   status: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'UNPROCESSABLE_ENTITY',
@@ -170,6 +173,28 @@ describe('fromBetterAuth', () => {
     expect(logError).toHaveBeenCalledWith(
       'Better Auth refused with FAILED_TO_CREATE_USER',
     );
+  });
+
+  it('reports a refusal we did not expect, and no other', async () => {
+    const send = await useSink();
+    fromBetterAuth(
+      refused('UNAUTHORIZED', 'INVALID_EMAIL_OR_PASSWORD'),
+      logger,
+    );
+    fromBetterAuth(refused('BAD_REQUEST', 'PASSWORD_TOO_SHORT'), logger);
+    fromBetterAuth(
+      refused('UNPROCESSABLE_ENTITY', 'USER_ALREADY_EXISTS'),
+      logger,
+    );
+    expect(sent(send)).toEqual([]);
+
+    fromBetterAuth(
+      refused('UNPROCESSABLE_ENTITY', 'FAILED_TO_CREATE_USER'),
+      logger,
+    );
+    expect(sent(send)).toEqual([
+      expect.stringMatching(/^Auth \w+ FAILED_TO_CREATE_USER$/),
+    ]);
   });
 
   it('passes a non-Better Auth error through untouched', () => {
@@ -574,6 +599,7 @@ describe('AuthFlowService guests', () => {
       api.sendVerificationEmail.mockRejectedValue(
         new Error('connect failed for fan@lineup.gg'),
       );
+      const send = await useSink();
 
       const result = await service.upgradeGuest(UPGRADE, headers);
 
@@ -581,6 +607,7 @@ describe('AuthFlowService guests', () => {
       expect(logError).toHaveBeenCalledWith(
         'Verification mail not sent: error',
       );
+      expect(sent(send)).toEqual(['Mail Error']);
       expect(JSON.stringify(logError.mock.calls)).not.toContain('fan@');
     });
 

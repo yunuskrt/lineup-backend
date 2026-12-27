@@ -17,6 +17,9 @@ const isHttps = (url: unknown) =>
 // `Name <a@b.c>` or a bare address
 const SENDER = /^(?:[^<>]+<[^\s@<>]+@[^\s@<>]+>|[^\s@<>]+@[^\s@<>]+)$/;
 
+// A key, a host and a project number
+const DSN = /^https:\/\/[^\s@/:]+@[^\s@/]+\/\d+$/;
+
 export const envSchema = z
   .object({
     NODE_ENV: z
@@ -66,6 +69,10 @@ export const envSchema = z
       .url({ protocol: /^https$/ })
       .transform((url) => url.replace(/\/+$/, ''))
       .optional(),
+    // Unset: no error report leaves the server
+    SENTRY_DSN: z.string().regex(DSN, 'https://KEY@HOST/PROJECT').optional(),
+    // Set by Render; names the deploy in a report
+    RENDER_GIT_COMMIT: z.string().max(64).optional(),
   })
   .refine((env) => !env.RESEND_API_KEY || env.MAIL_FROM !== undefined, {
     path: ['MAIL_FROM'],

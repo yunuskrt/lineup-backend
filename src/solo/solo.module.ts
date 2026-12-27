@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { SYSTEM_CLOCK } from '@/common/clock.js';
 import { MatchesModule } from '@/matches/matches.module.js';
+import { reportError } from '@/observability/reporter.js';
 import { AllowanceController } from '@/solo/allowance.controller.js';
 import { SoloPersistenceService } from '@/solo/solo-persistence.service.js';
 import { SoloController } from '@/solo/solo.controller.js';
@@ -36,6 +37,7 @@ export class SoloModule implements OnModuleInit, OnModuleDestroy {
       this.solo.sweep().catch((error: unknown) => {
         const kind = error instanceof Error ? error.name : 'unknown';
         this.logger.error(`Sweep failed (${kind})`);
+        reportError('SoloSweep', error);
       });
     }, SWEEP_EVERY_MS);
     // Never keeps the process alive on its own

@@ -29,6 +29,7 @@ import {
 import { DuelRooms } from '@/duel/duel-rooms.js';
 import { toDuelSession } from '@/duel/duel-views.js';
 import type { DuelSocket } from '@/duel/duel.gateway.js';
+import { reportError } from '@/observability/reporter.js';
 
 export const RECONNECT_WINDOW = Symbol('RECONNECT_WINDOW');
 
@@ -237,6 +238,7 @@ export class DuelPlayService implements OnModuleDestroy {
       // The room only: never a player or the squad
       const kind = error instanceof Error ? error.name : typeof error;
       this.logger.error(`Duel events failed for room ${room.id} (${kind})`);
+      reportError('DuelEvents', error);
       const failed = new ApiException('server_error', SERVER_ERROR_MESSAGE);
       return room.players.map((_, seat) => ({
         seat: seat as Seat,

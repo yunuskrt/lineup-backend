@@ -4,6 +4,9 @@ import { duelFoundPlayer } from '@/contract/contract.fixtures.js';
 import type { DuelFoundPlayer } from '@/contract/player.js';
 import { DuelNotifier, roomOf } from '@/duel/duel-notifier.js';
 import type { DuelServer, DuelSocket } from '@/duel/duel.gateway.js';
+import { dropSink, sent, useSink } from '@/observability/reporter.fixtures.js';
+
+afterEach(dropSink);
 
 const SERVER_ERROR = {
   code: 'server_error',
@@ -40,7 +43,8 @@ describe('DuelNotifier', () => {
     expect(JSON.stringify(emit.mock.calls)).not.toContain('secret');
   });
 
-  it('sends server_error in place of an off-contract payload', () => {
+  it('sends server_error in place of an off-contract payload', async () => {
+    const send = await useSink();
     const { notifier, emit } = attached();
     const logged = vi
       .spyOn(Logger.prototype, 'error')
@@ -53,6 +57,7 @@ describe('DuelNotifier', () => {
       'Event playerRevealed broke its contract: slot:too_big',
     );
     expect(JSON.stringify(logged.mock.calls)).not.toContain('Secret');
+    expect(sent(send)).toEqual(['DuelNotifier OffContract playerRevealed']);
   });
 
   it('checks an error event against its contract too', () => {

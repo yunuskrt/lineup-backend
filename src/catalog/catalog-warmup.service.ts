@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ArchiveService } from '@/catalog/archive.service.js';
 import { CatalogService } from '@/catalog/catalog.service.js';
 import { PlayerDirectoryService } from '@/catalog/player-directory.service.js';
+import { reportError } from '@/observability/reporter.js';
 import { failureKind } from '@/prisma/save-errors.js';
 
 // A build can freeze a small server for seconds
@@ -32,6 +33,7 @@ export class CatalogWarmupService {
       await build();
     } catch (error) {
       this.logger.error(`Could not build the ${name} (${failureKind(error)})`);
+      reportError('CatalogWarmup', error, { on: name });
     }
   }
 }

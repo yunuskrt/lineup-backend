@@ -6,13 +6,16 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import {
   ApiException,
   SERVER_ERROR_MESSAGE,
   type ServerErrorCode,
 } from '@/common/api-exception.js';
 import { apiErrorSchema, type ApiError } from '@/contract/envelope.js';
+import { describeError, formatReport } from '@/observability/error-report.js';
+import { reportError, reportProblem } from '@/observability/reporter.js';
+import { routeOf } from '@/observability/request-log.js';
 
 type Failure = { status: number; error: ApiError };
 
@@ -59,15 +62,17 @@ export class EnvelopeExceptionFilter implements ExceptionFilter {
     // Socket errors get their own envelope (B36)
     if (host.getType() !== 'http') throw exception;
 
-    const { status, error } = this.toFailure(exception);
-    host
-      .switchToHttp()
-      .getResponse<Response>()
-      .status(status)
-      .json({ success: false, error });
+    const http = host.switchToHttp();
+    const request = http.getRequest<Request>();
+    const on = `${request.method} ${routeOf(request)}`;
+    const { status, error } = this.toFailure(exception, on);
+    const response = http.getResponse<Response>();
+    // For the request line
+    response.locals.errorCode = error.code;
+    response.status(status).json({ success: false, error });
   }
 
-  private toFailure(exception: unknown): Failure {
+  private toFailure(exception: unknown, on: string): Failure {
     if (exception instanceof ApiException) {
       const parsed = apiErrorSchema.safeParse(exception.error);
       if (parsed.success) {
@@ -76,6 +81,7 @@ export class EnvelopeExceptionFilter implements ExceptionFilter {
       this.logger.error(
         `Malformed ApiException with code ${exception.error.code}`,
       );
+      reportProblem('Envelope', 'MalformedApiException', on);
       return SERVER_ERROR;
     }
 
@@ -85,9 +91,11 @@ export class EnvelopeExceptionFilter implements ExceptionFilter {
       if (known) return { status, error: { ...known, retryAfterMs: null } };
     }
 
+    // Never its text: that can hold a guess or an email
     this.logger.error(
-      exception instanceof Error ? exception.stack : String(exception),
+      formatReport(describeError('Envelope', exception, { on })),
     );
+    reportError('Envelope', exception, { on });
     return SERVER_ERROR;
   }
 }

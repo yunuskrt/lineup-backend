@@ -3,6 +3,9 @@ import { Prisma } from '@/generated/prisma/client.js';
 import type { PrismaService } from '@/prisma/prisma.service.js';
 import { SoloPersistenceService } from '@/solo/solo-persistence.service.js';
 import { guess, playedRun, T0 } from '@/solo/solo.fixtures.js';
+import { dropSink, sent, useSink } from '@/observability/reporter.fixtures.js';
+
+afterEach(dropSink);
 
 const QUIT = { kind: 'quit' } as const;
 
@@ -137,17 +140,21 @@ describe('SoloPersistenceService', () => {
       code: 'P2002',
       clientVersion: 'test',
     });
+    const send = await useSink();
     const { service } = prismaWith(duplicate);
     await expect(service.save(finished())).resolves.toBe(true);
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('reports any other failure, logging no row data', async () => {
     const error = vi
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => {});
+    const send = await useSink();
     const { service } = prismaWith(new Error('guess "zulu" broke a CHECK'));
 
     await expect(service.save(finished())).resolves.toBe(false);
+    expect(sent(send)).toEqual(['SoloPersistence Error']);
     expect(error).toHaveBeenCalledWith('Run run-1 was not saved (Error)');
     error.mockRestore();
   });

@@ -3,6 +3,7 @@ import { SERVER_ERROR_MESSAGE } from '@/common/api-exception.js';
 import { type DuelEventMap, duelEventSchemas } from '@/contract/duel.js';
 import type { ApiError } from '@/contract/envelope.js';
 import type { DuelServer, DuelSocket } from '@/duel/duel.gateway.js';
+import { reportProblem } from '@/observability/reporter.js';
 
 export const roomOf = (userId: string) => `user:${userId}`;
 
@@ -60,6 +61,7 @@ export class DuelNotifier {
       .map((issue) => `${issue.path.join('.')}:${issue.code}`)
       .join(', ');
     this.logger.error(`Event ${event} broke its contract: ${issues}`);
+    reportProblem('DuelNotifier', 'OffContract', event);
     emitter.emit('error', SERVER_ERROR);
   }
 }

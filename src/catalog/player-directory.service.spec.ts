@@ -7,6 +7,9 @@ import type { Env } from '@/config/env.schema.js';
 import { playerDirectorySchema } from '@/contract/catalog.js';
 import { PlayerKeysService } from '@/matches/player-keys.service.js';
 import type { PrismaService } from '@/prisma/prisma.service.js';
+import { dropSink, sent, useSink } from '@/observability/reporter.fixtures.js';
+
+afterEach(dropSink);
 
 const ENV = { BETTER_AUTH_SECRET: 'k'.repeat(32) } as Env;
 const KEYS = new PlayerKeysService(ENV);
@@ -137,9 +140,11 @@ describe('PlayerDirectoryService', () => {
 
   it('answers server_error on a failed build and caches nothing', async () => {
     const { db, service } = setup();
+    const send = await useSink();
     db.player.findMany.mockRejectedValueOnce(new Error('connection lost'));
 
     const failure: unknown = await service.current().catch((e: unknown) => e);
+    expect(sent(send)).toEqual(['PlayerDirectory Error']);
     expect(failure).toBeInstanceOf(ApiException);
     expect((failure as ApiException).error.code).toBe('server_error');
 
@@ -151,9 +156,11 @@ describe('PlayerDirectoryService', () => {
   it('fails closed on an off-contract directory, logging no name', async () => {
     const { db, service } = setup();
     const error = vi.spyOn(Logger.prototype, 'error');
+    const send = await useSink();
     db.player.findMany.mockResolvedValueOnce([{ ...ROWS[0], name: '' }]);
 
     await expect(service.current()).rejects.toBeInstanceOf(ApiException);
+    expect(sent(send)).toEqual(['PlayerDirectory OffContract']);
     const logged = error.mock.calls.flat().join(' ');
     expect(logged).toContain('players.0.name');
     expect(logged).not.toMatch(/Secret|p-1/);

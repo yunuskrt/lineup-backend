@@ -25,8 +25,8 @@ export class PrismaService
         connectionString: env.DATABASE_URL,
         connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
       }),
-      // Never `query`: it would print lineup rows
-      log: ['warn', 'error'],
+      // It would print rows and values; callers log a code
+      log: [],
       errorFormat: 'minimal',
     });
   }

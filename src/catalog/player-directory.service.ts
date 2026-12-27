@@ -12,6 +12,7 @@ import { ENV } from '@/config/config.module.js';
 import type { Env } from '@/config/env.schema.js';
 import { playerDirectorySchema } from '@/contract/catalog.js';
 import { PlayerKeysService } from '@/matches/player-keys.service.js';
+import { reportError, reportProblem } from '@/observability/reporter.js';
 import { failureKind } from '@/prisma/save-errors.js';
 import { PrismaService } from '@/prisma/prisma.service.js';
 
@@ -112,6 +113,7 @@ export class PlayerDirectoryService {
     } catch (error) {
       if (error instanceof ApiException) throw error;
       this.logger.error(`Directory build failed (${failureKind(error)})`);
+      reportError('PlayerDirectory', error);
       throw new ApiException('server_error', SERVER_ERROR_MESSAGE);
     }
   }
@@ -140,6 +142,7 @@ export class PlayerDirectoryService {
         .map((issue) => `${issue.path.join('.')}:${issue.code}`)
         .join(', ');
       this.logger.error(`Directory is off-contract: ${issues}`);
+      reportProblem('PlayerDirectory', 'OffContract');
       throw new ApiException('server_error', SERVER_ERROR_MESSAGE);
     }
 

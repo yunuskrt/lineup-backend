@@ -13,6 +13,7 @@ import type {
   UpgradeGuestRequest,
   User,
 } from '@/contract/auth.js';
+import { reportError } from '@/observability/reporter.js';
 import { PrismaService } from '@/prisma/prisma.service.js';
 
 export const HANDLE_TAKEN = 'That handle is taken.';
@@ -100,6 +101,7 @@ export function fromBetterAuth(error: unknown, logger: Logger): unknown {
     return new ApiException('invalid_input', INVALID);
   }
   logger.error(`Better Auth refused with ${code}`);
+  reportError('Auth', error, { code });
   return new ApiException('server_error', SERVER_ERROR_MESSAGE);
 }
 
@@ -248,6 +250,7 @@ export class AuthFlowService {
     } catch (error) {
       const code = isAPIError(error) ? error.body?.code : undefined;
       this.logger.error(`Verification mail not sent: ${code ?? 'error'}`);
+      reportError('Mail', error, { code });
     }
   }
 

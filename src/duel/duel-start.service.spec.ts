@@ -20,6 +20,9 @@ import type { SidePickerService } from '@/matches/side-picker.service.js';
 import type { SquadLoaderService } from '@/matches/squad-loader.service.js';
 import { NAMES, SQUAD } from '@/matches/squad.fixtures.js';
 import type { PrismaService } from '@/prisma/prisma.service.js';
+import { dropSink, sent, useSink } from '@/observability/reporter.fixtures.js';
+
+afterEach(dropSink);
 
 const T0 = 1_000_000;
 const WINDOW_MS = 30_000;
@@ -454,9 +457,12 @@ describe('DuelStartService', () => {
       const logged = vi
         .spyOn(Logger.prototype, 'error')
         .mockImplementation(() => undefined);
+      const send = await useSink();
       ctx.squads.load.mockRejectedValue(new Error('Secret alfa'));
       await bothSubmit(ctx);
       await settle();
+
+      expect(sent(send)).toEqual(['DuelStart Error']);
 
       expect(ctx.last('b', 'error')).toMatchObject({ code: 'server_error' });
       expect(ctx.rooms.roomOf('b')).toBeNull();

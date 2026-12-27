@@ -16,6 +16,7 @@ import { ConfigModule } from '@/config/config.module.js';
 import { DuelModule } from '@/duel/duel.module.js';
 import { HealthModule } from '@/health/health.module.js';
 import { MatchesModule } from '@/matches/matches.module.js';
+import { ObservabilityModule } from '@/observability/observability.module.js';
 import { PrismaModule } from '@/prisma/prisma.module.js';
 import { ShutdownModule } from '@/shutdown/shutdown.module.js';
 import { SoloModule } from '@/solo/solo.module.js';
@@ -28,6 +29,7 @@ import { UsersModule } from '@/users/users.module.js';
     ConfigModule,
     AppConfigModule,
     HealthModule,
+    ObservabilityModule,
     PrismaModule,
     AuthModule,
     UsersModule,

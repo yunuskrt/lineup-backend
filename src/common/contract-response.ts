@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { ApiException, SERVER_ERROR_MESSAGE } from '@/common/api-exception.js';
 import { componentRef } from '@/contract/openapi.js';
 import { contractRegistry } from '@/contract/registry.js';
+import { reportProblem } from '@/observability/reporter.js';
 
 const ResponseSchema = Reflector.createDecorator<z.ZodType>();
 
@@ -99,6 +100,7 @@ export class ContractResponseInterceptor implements NestInterceptor {
     // Fail closed: an undeclared shape could leak
     if (!schema) {
       this.logger.error(`${route} has no @ContractResponse`);
+      reportProblem('ContractResponse', 'Undeclared', route);
       throw new ApiException('server_error', SERVER_ERROR_MESSAGE);
     }
 
@@ -112,6 +114,7 @@ export class ContractResponseInterceptor implements NestInterceptor {
           .map((issue) => `${issue.path.join('.')}:${issue.code}`)
           .join(', ');
         this.logger.error(`${route} returned an off-contract value: ${issues}`);
+        reportProblem('ContractResponse', 'OffContract', route);
         throw new ApiException('server_error', SERVER_ERROR_MESSAGE);
       }),
     );

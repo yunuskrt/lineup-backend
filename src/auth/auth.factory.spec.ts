@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { getCookies } from 'better-auth/cookies';
 import {
+  authLog,
   createAuth,
   GATEWAY_TOKEN_LIFETIME,
   GUEST_EMAIL_DOMAIN,
@@ -14,6 +15,9 @@ import {
   MAX_PASSWORD_LENGTH,
   MIN_PASSWORD_LENGTH,
 } from '@/contract/constants.js';
+import { Prisma } from '@/generated/prisma/client.js';
+import { MailRefusedError } from '@/mail/resend.mailer.js';
+import { dropSink, sent, useSink } from '@/observability/reporter.fixtures.js';
 import { PrismaService } from '@/prisma/prisma.service.js';
 
 const env: Env = {
@@ -109,7 +113,8 @@ describe('createAuth', () => {
       '/token',
       '/jwks',
     ]);
-    expect(options.logger).toEqual({ level: 'warn' });
+    expect(options.logger).toMatchObject({ level: 'warn' });
+    expect(options.onAPIError).toEqual({ throw: true });
   });
 
   it('keeps guests, on an address that takes no mail', () => {
@@ -204,6 +209,58 @@ describe('createAuth', () => {
   });
 });
 
+describe('authLog', () => {
+  it('keeps the message and names the error, never its content', async () => {
+    const logger = new Logger('test');
+    const error = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    const send = await useSink();
+    const log = authLog(logger);
+
+    log('error', 'Failed to create user', new TypeError('fan@lineup.gg'), {
+      email: 'fan@lineup.gg',
+    });
+    log('warn', 'Invalid id token', { token: 'abc' });
+
+    dropSink();
+    expect(error).toHaveBeenCalledWith('Failed to create user TypeError');
+    expect(send).toHaveBeenCalledOnce();
+    expect(JSON.stringify(send.mock.calls)).not.toContain('fan@');
+    expect(warn).toHaveBeenCalledWith('Invalid id token');
+  });
+
+  it.each([
+    [
+      'Invalid callbackURL: https://a.b/?e=fan@lineup.gg',
+      'Invalid callbackURL',
+    ],
+    [new TypeError('fan@lineup.gg'), 'TypeError'],
+  ])('drops a value the message itself holds: %s', (message, line) => {
+    const logger = new Logger('test');
+    const error = vi.spyOn(logger, 'error').mockImplementation(() => {});
+
+    authLog(logger)('error', message);
+
+    expect(error.mock.calls).toEqual([[line]]);
+  });
+
+  it('reports no handle taken a moment ago', async () => {
+    const logger = new Logger('test');
+    const error = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    const send = await useSink();
+    const taken = new Prisma.PrismaClientKnownRequestError('handle', {
+      code: 'P2002',
+      clientVersion: 'test',
+    });
+
+    authLog(logger)('error', 'Failed to create user', taken);
+
+    dropSink();
+    expect(error).toHaveBeenCalledOnce();
+    expect(send).not.toHaveBeenCalled();
+  });
+});
+
 describe('sendVerification', () => {
   const logger = new Logger('test');
   const logError = vi.spyOn(logger, 'error');
@@ -224,10 +281,9 @@ describe('sendVerification', () => {
 
   it('swallows a failed send, logging no address', async () => {
     const mailer = {
-      send: vi.fn(() =>
-        Promise.reject(new Error('Resend refused the mail with 403')),
-      ),
+      send: vi.fn(() => Promise.reject(new MailRefusedError(403))),
     };
+    const send = await useSink();
 
     expect(() =>
       sendVerification(mailer, { email: 'fan@lineup.gg' }, URL, logger),
@@ -235,8 +291,10 @@ describe('sendVerification', () => {
     await vi.waitFor(() => expect(logError).toHaveBeenCalled());
 
     expect(logError).toHaveBeenCalledWith(
-      'Verification mail not sent: Resend refused the mail with 403',
+      'Verification mail not sent: MailRefusedError HTTP_403',
     );
+    expect(sent(send)).toEqual(['Mail MailRefusedError HTTP_403']);
+    dropSink();
     expect(JSON.stringify(logError.mock.calls)).not.toContain('fan@');
   });
 
@@ -248,9 +306,7 @@ describe('sendVerification', () => {
     sendVerification(mailer, { email: 'fan@lineup.gg' }, URL, logger);
     await vi.waitFor(() => expect(logError).toHaveBeenCalled());
 
-    expect(logError).toHaveBeenCalledWith(
-      'Verification mail not sent: unknown error',
-    );
+    expect(logError).toHaveBeenCalledWith('Verification mail not sent: object');
     expect(JSON.stringify(logError.mock.calls)).not.toContain('fan@');
   });
 

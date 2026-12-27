@@ -41,6 +41,7 @@ import {
 import { MatchSelectorService } from '@/matches/match-selector.service.js';
 import { SidePickerService } from '@/matches/side-picker.service.js';
 import { SquadLoaderService } from '@/matches/squad-loader.service.js';
+import { reportError } from '@/observability/reporter.js';
 import { PrismaService } from '@/prisma/prisma.service.js';
 
 export const FILTER_WINDOW_MS = Symbol('FILTER_WINDOW_MS');
@@ -198,6 +199,7 @@ export class DuelStartService implements OnModuleDestroy {
       this.logger.error(
         `Duel start failed for match ${matchId ?? 'none'} (${nameOf(error)})`,
       );
+      reportError('DuelStart', error);
       this.fail(
         room.id,
         new ApiException('server_error', SERVER_ERROR_MESSAGE),

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { runRecord } from '@/game/run-record.js';
 import { runFigures } from '@/game/summary.js';
 import type { Prisma } from '@/generated/prisma/client.js';
+import { reportError } from '@/observability/reporter.js';
 import { PrismaService } from '@/prisma/prisma.service.js';
 import { failureKind, isAlreadySaved } from '@/prisma/save-errors.js';
 import type { PlayedRun } from '@/solo/solo-run.js';
@@ -85,6 +86,7 @@ export class SoloPersistenceService {
     } catch (error) {
       if (isAlreadySaved(error)) return true;
       this.logger.error(`Run ${run.id} was not saved (${failureKind(error)})`);
+      reportError('SoloPersistence', error);
       return false;
     }
   }

@@ -13,6 +13,9 @@ import { DuelRooms } from '@/duel/duel-rooms.js';
 import type { DuelSocket } from '@/duel/duel.gateway.js';
 import { playingRoom, T0 } from '@/duel/duel.fixtures.js';
 import { NAMES } from '@/matches/squad.fixtures.js';
+import { dropSink, sent, useSink } from '@/observability/reporter.fixtures.js';
+
+afterEach(dropSink);
 
 const DEADLINE = ROUND_MS + GRACE_MS;
 const WINDOW_MS = 20_000;
@@ -252,9 +255,12 @@ describe('DuelPlayService', () => {
       expect(vi.getTimerCount()).toBe(0);
     });
 
-    it('logs the room only, never a name', () => {
+    it('logs the room only, never a name, and reports it', async () => {
+      const send = await useSink();
       const ctx = broken();
       vi.advanceTimersByTime((DEADLINE + 1) * 5);
+
+      expect(sent(send)).toEqual(['DuelEvents Error']);
 
       expect(ctx.log).toHaveBeenCalledTimes(1);
       const [message] = ctx.log.mock.calls[0] as [string];

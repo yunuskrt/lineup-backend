@@ -516,6 +516,33 @@ describe('parseEnv', () => {
     });
   });
 
+  describe('SENTRY_DSN', () => {
+    const DSN = 'https://0a1b2c@o1.ingest.de.sentry.io/42';
+
+    it('is optional, and absent by default', () => {
+      const result = parseEnv(base);
+      expect(result.success && result.data.SENTRY_DSN).toBeUndefined();
+    });
+
+    it('keeps a DSN as given', () => {
+      const result = parseEnv({ ...base, SENTRY_DSN: DSN });
+      expect(result.success && result.data.SENTRY_DSN).toBe(DSN);
+    });
+
+    it.each([
+      ['plain http', DSN.replace('https', 'http')],
+      ['no key', 'https://o1.ingest.de.sentry.io/42'],
+      ['no project', DSN.replace('/42', '')],
+      ['spaces around it', ` ${DSN}`],
+      ['an empty string', ''],
+    ])('refuses %s, without repeating it', (_, dsn) => {
+      const result = parseEnv({ ...base, SENTRY_DSN: dsn });
+      if (result.success) throw new Error('expected failure');
+      expect(result.error.map((i) => i.key)).toEqual(['SENTRY_DSN']);
+      expect(formatEnvIssues(result.error)).not.toContain('0a1b2c');
+    });
+  });
+
   it('never echoes a rejected value', () => {
     const values = {
       NODE_ENV: 'hunter2-secret',

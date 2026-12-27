@@ -200,7 +200,7 @@ export class DuelGateway
       socket.data.user = await this.auth.authenticate(socket.handshake.auth);
       return undefined;
     } catch (thrown) {
-      const error = socketError(thrown, this.logger);
+      const error = socketError(thrown, this.logger, 'handshake');
       // The code only: never the token or its claims
       this.logger.debug(`Handshake refused: ${error.code}`);
       return handshakeRefusal(error);

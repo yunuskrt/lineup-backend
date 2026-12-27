@@ -8,6 +8,9 @@ import {
   SUCCESS_ACK,
   socketError,
 } from '@/duel/socket-envelope.filter.js';
+import { dropSink, sent, useSink } from '@/observability/reporter.fixtures.js';
+
+afterEach(dropSink);
 
 const SERVER_ERROR = {
   code: 'server_error',
@@ -131,6 +134,22 @@ describe('SocketEnvelopeFilter', () => {
     const ack = vi.fn();
     filter.catch(new Error('boom'), hostWith(ack).host);
     expect(ack).toHaveBeenCalledWith({ success: false, error: SERVER_ERROR });
+  });
+
+  it('reports a failure with its command, never an answer', async () => {
+    const send = await useSink();
+    const { host } = hostWith(vi.fn());
+
+    filter.catch(forbidden, host);
+    expect(sent(send)).toEqual([]);
+
+    // rate_limited needs a retryAfterMs
+    filter.catch(new ApiException('rate_limited', 'Slow down.'), host);
+    filter.catch(new TypeError('boom'), host);
+    expect(sent(send)).toEqual([
+      'Socket MalformedApiException duel:guess',
+      'Socket TypeError duel:guess',
+    ]);
   });
 
   it('emits an error event when there is no ack, never throwing', () => {

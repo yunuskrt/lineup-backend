@@ -10,6 +10,9 @@ import {
   DirectResponse,
 } from '@/common/contract-response.js';
 import { contractRegistry } from '@/contract/registry.js';
+import { dropSink, sent, useSink } from '@/observability/reporter.fixtures.js';
+
+afterEach(dropSink);
 
 const shape = z
   .object({ n: z.number() })
@@ -58,9 +61,19 @@ describe('ContractResponseInterceptor', () => {
     await expect(firstValueFrom(out)).resolves.toBeUndefined();
   });
 
-  it('still fails closed on a route with neither marker', () => {
+  it('still fails closed on a route with neither marker', async () => {
+    const send = await useSink();
     expect(() =>
       interceptor.intercept(contextOf('unmarked'), handled({ n: 1 })),
     ).toThrow(ApiException);
+    expect(sent(send)).toEqual(['ContractResponse Undeclared Routes.unmarked']);
+  });
+
+  it('fails closed on a value off its contract', async () => {
+    const send = await useSink();
+    const off = handled({ n: 'Zlatan' });
+    const out = interceptor.intercept(contextOf('checked'), off);
+    await expect(firstValueFrom(out)).rejects.toThrow(ApiException);
+    expect(sent(send)).toEqual(['ContractResponse OffContract Routes.checked']);
   });
 });

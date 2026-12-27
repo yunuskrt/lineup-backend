@@ -11,7 +11,10 @@ import {
   MIN_PASSWORD_LENGTH,
 } from '@/contract/constants.js';
 import type { Mailer } from '@/mail/mailer.js';
+import { errorLabel } from '@/observability/error-report.js';
+import { reportError } from '@/observability/reporter.js';
 import type { PrismaService } from '@/prisma/prisma.service.js';
+import { isAlreadySaved } from '@/prisma/save-errors.js';
 
 // .invalid can never receive mail
 export const GUEST_EMAIL_DOMAIN = 'guest.lineup.invalid';
@@ -29,9 +32,30 @@ export function sendVerification(
 ): void {
   if (user.isAnonymous === true) return;
   mailer.send(verificationEmail(user.email, url)).catch((error: unknown) => {
-    const reason = error instanceof Error ? error.message : 'unknown error';
-    logger.error(`Verification mail not sent: ${reason}`);
+    logger.error(`Verification mail not sent: ${errorLabel(error)}`);
+    reportError('Mail', error);
   });
+}
+
+type LogLevel = 'debug' | 'info' | 'warn' | 'error';
+
+// Text only up to a value: `Invalid callbackURL: https://…`
+export function authLog(logger = new Logger('BetterAuth')) {
+  // Some calls pass the error itself as the message
+  return (level: LogLevel, message: unknown, ...args: unknown[]): void => {
+    const errors = [message, ...args].filter((arg) => arg instanceof Error);
+    const text = typeof message === 'string' ? message : '';
+    if (level !== 'error') {
+      logger.warn([text, ...errors.map(errorLabel)].join(' ').trim());
+      return;
+    }
+    const fixed = text.split(/:\s/, 1)[0];
+    logger.error([fixed, ...errors.map(errorLabel)].join(' ').trim());
+    for (const error of errors) {
+      // Two sign-ups at once: the second gets an answer
+      if (!isAlreadySaved(error)) reportError('Auth', error);
+    }
+  };
 }
 
 export function createAuth(prisma: PrismaService, env: Env, mailer: Mailer) {
@@ -136,7 +160,9 @@ export function createAuth(prisma: PrismaService, env: Env, mailer: Mailer) {
       '/jwks',
     ],
     // Its info logs carry emails
-    logger: { level: 'warn' },
+    logger: { level: 'warn', log: authLog() },
+    // Else its router prints whole errors: ours answers
+    onAPIError: { throw: true },
     telemetry: { enabled: false },
   });
 }

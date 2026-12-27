@@ -52,6 +52,7 @@ The same for both, except auto-deploy.
 | `MATCH_POOL_INCLUDE_UNSCORED` | `false` | `false` |
 | `RATE_LIMITS_ENABLED` | `false` | `true` |
 | `IS_STAGING` | `true` | Leave out |
+| `SENTRY_DSN` | From Sentry | The same one |
 
 **Leave out on both:** `COOKIE_DOMAIN`, `RESEND_API_KEY`, `MAIL_FROM` (no custom domain, no email yet), `NODE_VERSION`, and `PORT`, which Render sets itself.
 
@@ -63,6 +64,7 @@ The same for both, except auto-deploy.
   - `BETTER_AUTH_SECRET`: `openssl rand -base64 32`
   - `PROXY_SECRET`: `openssl rand -hex 32`. The matching Vercel project needs the same value later (W35), so keep it in your password manager
 - **`TRUST_PROXY_HOPS`:** `1` is the safe value, not the exact one. Render passes a request through several proxies of its own, so a caller without the secret is stored as a private `10.x` address, and all such callers share one rate limit. None of them can fake an address. Players come through the web app, so this doesn't touch them. **Find the exact number before the mobile app ships,** because it calls this server directly
+- **`SENTRY_DSN`:** one Sentry project serves both; `IS_STAGING` tells them apart. Copy it from the project's **Client Keys (DSN)** page. Without it the server runs and reports nothing. See [observability.md](observability.md)
 - **If a variable is missing or wrong,** the server stops at startup and the log names it, never its value
 - **Changing `BETTER_AUTH_SECRET` later** signs everyone out, and duels stop working until the old signing key is deleted (see The signing key)
 
@@ -120,6 +122,7 @@ The server makes a new key the next time one is needed. Nothing else is lost.
 | Log: `Failed to decrypt private key`, or `/auth/token` answers 500 | See The signing key |
 | `/auth/...` answers 403 "Request refused." from the web app | `WEB_APP_URL` isn't exactly the web app's address |
 | Players see "Too many attempts" straight away | `PROXY_SECRET` differs between Render and Vercel. To be sure, look at a new web player's `ip_address` in `auth_sessions`: a `10.x` address means the secret didn't match |
+| Something failed and you don't know what | [observability.md](observability.md) |
 | No pictures | `ASSET_BASE_URL` is wrong, or the bucket isn't public |
 
 **Before you share a build log or a server log,** check it for secrets.

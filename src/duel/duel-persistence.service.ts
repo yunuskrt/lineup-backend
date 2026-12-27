@@ -13,6 +13,7 @@ import { runRecord } from '@/game/run-record.js';
 import type { TimedEffect } from '@/game/timed-game.js';
 import type { PlayingRoom } from '@/duel/duel-room.js';
 import type { Prisma } from '@/generated/prisma/client.js';
+import { reportError } from '@/observability/reporter.js';
 import { PrismaService } from '@/prisma/prisma.service.js';
 import { failureKind, isAlreadySaved } from '@/prisma/save-errors.js';
 import { recordGame } from '@/users/stats-writer.js';
@@ -186,6 +187,7 @@ export class DuelPersistenceService implements OnModuleInit, OnModuleDestroy {
       this.logger.error(
         `Duel ${duel.id} was not saved (${failureKind(error)})`,
       );
+      reportError('DuelPersistence', error);
       return false;
     }
   }

@@ -9,6 +9,9 @@ import type { PlayingRoom } from '@/duel/duel-room.js';
 import { playingRoom, T0 } from '@/duel/duel.fixtures.js';
 import { Prisma } from '@/generated/prisma/client.js';
 import type { PrismaService } from '@/prisma/prisma.service.js';
+import { dropSink, sent, useSink } from '@/observability/reporter.fixtures.js';
+
+afterEach(dropSink);
 
 const RETRY_MS = 1_000;
 
@@ -269,11 +272,13 @@ describe('DuelPersistenceService', () => {
       const error = vi
         .spyOn(Logger.prototype, 'error')
         .mockImplementation(() => {});
+      const send = await useSink();
       const { service } = prismaWith(failure);
 
       await expect(service.save(finishedDuel(finishedRoom()))).resolves.toBe(
         false,
       );
+      expect(sent(send)).toEqual([expect.stringContaining('DuelPersistence ')]);
       expect(error).toHaveBeenCalledWith(`Duel room-1 was not saved (${kind})`);
       expect(JSON.stringify(error.mock.calls)).not.toMatch(/zulu|alfa|amy|zed/);
     },
@@ -327,13 +332,18 @@ describe('DuelPersistenceService', () => {
       const error = vi
         .spyOn(Logger.prototype, 'error')
         .mockImplementation(() => {});
-      const { service, $transaction } = prismaWith(new Error('down'));
+      const send = await useSink();
+      const down = new Error('down');
+      const { service, $transaction } = prismaWith(down, down);
       service.record(finishedRoom());
       // The first save has failed and let go
       await vi.waitFor(() => expect(error).toHaveBeenCalledTimes(1));
 
       await Promise.all([service.retry(), service.retry()]);
       expect($transaction).toHaveBeenCalledTimes(2);
+      // Each failure is logged, one report an hour
+      expect(error).toHaveBeenCalledTimes(2);
+      expect(sent(send)).toEqual(['DuelPersistence Error']);
     });
 
     it('never runs two saves of one duel at once', async () => {

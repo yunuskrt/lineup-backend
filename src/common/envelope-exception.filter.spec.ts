@@ -8,15 +8,25 @@ import {
 } from '@nestjs/common';
 import { ApiException } from '@/common/api-exception.js';
 import { EnvelopeExceptionFilter } from '@/common/envelope-exception.filter.js';
+import { dropSink, sent, useSink } from '@/observability/reporter.fixtures.js';
 
 function httpHost() {
   const response = {
+    locals: {} as Record<string, unknown>,
     status: vi.fn().mockReturnThis(),
     json: vi.fn().mockReturnThis(),
   };
+  const request = {
+    method: 'POST',
+    originalUrl: '/solo/sessions/s-1/guesses?q=Zlatan',
+    route: { path: '/solo/sessions/:sessionId/guesses' },
+  };
   const host = {
     getType: () => 'http',
-    switchToHttp: () => ({ getResponse: () => response }),
+    switchToHttp: () => ({
+      getRequest: () => request,
+      getResponse: () => response,
+    }),
   } as unknown as ArgumentsHost;
   return { host, response };
 }
@@ -26,7 +36,7 @@ function respond(exception: unknown) {
   new EnvelopeExceptionFilter().catch(exception, host);
   const [[status]] = response.status.mock.calls;
   const [[body]] = response.json.mock.calls;
-  return { status, body };
+  return { status, body, locals: response.locals };
 }
 
 describe('EnvelopeExceptionFilter', () => {
@@ -44,7 +54,7 @@ describe('EnvelopeExceptionFilter', () => {
     const exception = new ApiException('rate_limited', 'Slow down.', {
       retryAfterMs: 1_500,
     });
-    expect(respond(exception)).toEqual({
+    expect(respond(exception)).toMatchObject({
       status: 429,
       body: {
         success: false,
@@ -61,7 +71,7 @@ describe('EnvelopeExceptionFilter', () => {
     const exception = new ApiException('forbidden', 'That needs Pro.', {
       reason: 'pro_required',
     });
-    expect(respond(exception)).toEqual({
+    expect(respond(exception)).toMatchObject({
       status: 403,
       body: {
         success: false,
@@ -128,6 +138,46 @@ describe('EnvelopeExceptionFilter', () => {
     expect(status).toBe(500);
     expect(JSON.stringify(body)).not.toContain('hunter2');
     expect(logError).toHaveBeenCalledOnce();
+  });
+
+  it('logs and reports where it failed, never the text', async () => {
+    const send = await useSink();
+    respond(new TypeError('guess: Zlatan by fan@lineup.gg'));
+    dropSink();
+
+    const line = String(logError.mock.calls[0][0]);
+    expect(line).toMatch(
+      /^TypeError on POST \/solo\/sessions\/:sessionId\/guesses\n {4}at /,
+    );
+    expect(send).toHaveBeenCalledOnce();
+    expect(line + JSON.stringify(send.mock.calls)).not.toMatch(/Zlatan|fan@/);
+  });
+
+  it('reports no answer meant for the player', async () => {
+    const send = await useSink();
+    respond(new ApiException('unauthorized', 'Wrong email or password.'));
+    respond(new ApiException('rate_limited', 'Slow.', { retryAfterMs: 1 }));
+    respond(new NotFoundException());
+    respond(new PayloadTooLargeException());
+    dropSink();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('reports a refusal of ours that breaks the contract', async () => {
+    const send = await useSink();
+    // rate_limited needs a retryAfterMs
+    const broken = new ApiException('rate_limited', 'Slow down.');
+    expect(respond(broken).status).toBe(500);
+    dropSink();
+    expect(sent(send)).toEqual([
+      'Envelope MalformedApiException POST /solo/sessions/:sessionId/guesses',
+    ]);
+  });
+
+  it('leaves the error code for the request line', () => {
+    expect(respond(new NotFoundException()).locals).toEqual({
+      errorCode: 'not_found',
+    });
   });
 
   it('never emits the client-only network code', () => {

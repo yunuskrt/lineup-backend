@@ -139,4 +139,13 @@ I give the exact steps, one at a time. The DSN is never pasted here or written i
 - **Every place that reports** now has a test that fails without its report. Checked by removing each one in a copy
 - **Only checked by running the built server:** the startup report and the order of steps in `main.ts`
 
+**Staging** (2026-12-27, commit `97c8817`): passed.
+
+- With the signing key broken on purpose, `/auth/token` answered 500 twice. Sentry got one issue with one event, `BetterAuthError` on `GET /auth/token`, marked `staging` with the right commit, and emailed it. The user read it through: no private data
+- A wrong password, an unknown page, a bad form, a missing session and a refused link sent nothing, and the text planted in them isn't in the log
+- After the key row was deleted, tokens and a duel connection worked again
+- **`SENTRY_DSN` was added to staging before the push, not after,** so one deploy brought both
+- **Render didn't deploy the push by itself,** though Auto-Deploy is On Commit. It was deployed by hand
+- **Production has its DSN** ("Save only"). B44 itself goes live there at checklist step 34
+
 ## History

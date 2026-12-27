@@ -88,7 +88,7 @@ The server makes a new key the next time one is needed. Nothing else is lost.
 
 ## Deploying
 
-- **Staging:** push to `main`. A push that only changes documents deploys too
+- **Staging:** push to `main`, then on the service's **Deploys** page, **Manual Deploy → Deploy latest commit**. Auto-Deploy is On Commit, but pushes didn't start a deploy (seen 2026-12-27, not looked into yet). Likely cause: the service isn't linked through a GitHub account (**Settings → Git Credentials**)
 - **Production:** on the service's **Deploys** page, **Manual Deploy → Deploy latest commit**. Check staging first
 - **Every deploy or restart ends the duels in play,** and they count for nobody. Solo runs are saved as a quit. Pick a quiet moment for production
 - **Duel players aren't told why.** The server sends them "The server restarted, so this duel doesn't count.", but Render has already cut their connection. The web app reconnects and says the duel ended while they were away

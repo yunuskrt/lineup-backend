@@ -2,7 +2,7 @@
 
 ## Status
 
-In Progress
+Complete
 
 ## Goals
 
@@ -117,6 +117,8 @@ Production gets the migration with checklist step 34.
 - **Tests** (2026-12-27, `dev`): 1,664 unit and 540 e2e pass, with lint, types and build
   - 28 of 28 deliberate breaks are caught, among them each lock, the password rules and the erased text
   - one e2e case holds a save's lock for 1.5 s, so "a save under way" doesn't depend on timing
+- **Checked on staging** (2026-12-27, `1a40e2a`): a registered player deleted the account mid-duel in 1.1 s. The opponent won by forfeit and has the duel in their history. The old cookie, bearer token, duel token and sign-in were refused, and the same email and handle signed up again. In Neon the player, their sessions and solo game are gone, and the duel keeps one empty seat. The clean-up line is in the log
+- **Still to do:** the migration on Neon `ingest` and the scraper's `schema.prisma` copy, both before its next load. Production gets the phase with checklist step 34
 - Constraints:
   - Hard Constraint 12: upgrading a guest still never loses history; only an explicit deletion does
   - never log an email, handle, password or guess

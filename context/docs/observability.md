@@ -10,7 +10,7 @@ How to find out what went wrong on the server. Built in B44.
 
 ## Error reports
 
-An unexpected failure goes to Sentry with the class of the error, the file and line, the route or event, and where it was caught. `environment` says `staging` or `production`, and `release` is the commit that was running.
+An unexpected failure goes to Sentry with the class of the error, the file and line, the route or event, and where it was caught. `environment` says `production`, and `release` is the commit that was running.
 
 - **Never sent:** the error's own text, addresses, cookies, tokens, request bodies, searches, user, match or game ids. The list of what may leave is in `src/observability/sentry-event.ts` (`onlyAllowed`)
 - **Never reported:** answers meant for a player, such as a wrong password, "too many attempts" or "not found"

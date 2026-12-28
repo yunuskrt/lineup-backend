@@ -79,3 +79,5 @@ Not Started
 - B45d Render Hosting: staging and production live, deployment.md
 - B44 Observability: Sentry worker, no error text, JSON logs, draw-rate SQL
 - B44b Account Deletion: POST /auth/delete-account, daily guest clean-up
+- Clear Players Script: db:clear-players, dry run first, Neon branch check
+- Staging Removed: one Render service, changes tested on localhost first

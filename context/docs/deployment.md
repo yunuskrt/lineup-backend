@@ -1,25 +1,23 @@
 # Deployment
 
-How the backend is hosted. Two free web services on Render, one for staging and one for production. The settings live in Render's dashboard, and this file describes them.
+How the backend is hosted. One free web service on Render: production. The settings live in Render's dashboard, and this file describes them.
+
+There is no practice copy of the site. Test a change on your computer first: see [Testing a change](#testing-a-change).
 
 **Never write a secret, a password or a connection string in this file.**
 
 ## At a glance
 
-| | Staging | Production |
-| --- | --- | --- |
-| Render service name | `play-lineup-api-staging` | `play-lineup-api` |
-| Git branch | `main` | `main` |
-| Deploys | On every push to `main` | By hand |
-| Neon branch | `staging`, copied from `ingest` | `production` |
-| Image bucket | The one on `ingest` | The one on `production` |
-| Web app | `https://play-lineup-staging.vercel.app` | `https://play-lineup.vercel.app` |
-
-The web addresses don't exist until W35.
+| | |
+| --- | --- |
+| Render service name | `play-lineup-api` |
+| Git branch | `main` |
+| Deploys | By hand |
+| Neon branch | `production` |
+| Image bucket | `images`, on the Neon branch `production` |
+| Web app | `https://play-lineup.vercel.app` |
 
 ## Service settings
-
-The same for both, except auto-deploy.
 
 | Setting | Value |
 | --- | --- |
@@ -29,7 +27,7 @@ The same for both, except auto-deploy.
 | Build command | `npx --yes npm@11.21.0 ci --include=dev && npm run build && npm run db:deploy` |
 | Start command | `node dist/main` |
 | Health check path | `/health` |
-| Auto-deploy | Staging: On Commit. Production: Off |
+| Auto-deploy | Off: every deploy is by hand |
 
 - **Why npm 11.21.0:** Node 22 comes with npm 10, which refuses our lockfile ("package.json and package-lock.json are not in sync"). The lockfile is written by npm 11. If you move to another npm major version locally, change the number here and on Render
 - **Why `--include=dev`:** with `NODE_ENV=production`, npm would skip the Nest and Prisma command-line tools that the build needs
@@ -38,33 +36,32 @@ The same for both, except auto-deploy.
 
 ## Variables
 
-| Variable | Staging | Production |
-| --- | --- | --- |
-| `NODE_ENV` | `production` | `production` |
-| `DATABASE_URL` | Neon `staging`, secret | Neon `production`, secret |
-| `BETTER_AUTH_SECRET` | Its own secret | Its own secret |
-| `BETTER_AUTH_URL` | This service's address | This service's address |
-| `WEB_APP_URL` | `https://play-lineup-staging.vercel.app` | `https://play-lineup.vercel.app` |
-| `PROXY_SECRET` | Its own secret | Its own secret |
-| `TRUST_PROXY_HOPS` | `1` | `1` |
-| `ASSET_BASE_URL` | `https://br-steep-paper-b1z0rlqq.storage.c-5.eu-central-1.aws.neon.tech/images` | The `images` bucket on `production` |
-| `PRO_ENABLED` | `false` | `false` |
-| `MATCH_POOL_INCLUDE_UNSCORED` | `false` | `false` |
-| `RATE_LIMITS_ENABLED` | `false` | `true` |
-| `IS_STAGING` | `true` | Leave out |
-| `SENTRY_DSN` | From Sentry | The same one |
+| Variable | Value |
+| --- | --- |
+| `NODE_ENV` | `production` |
+| `DATABASE_URL` | Neon `production`, secret |
+| `BETTER_AUTH_SECRET` | Its own secret |
+| `BETTER_AUTH_URL` | This service's address |
+| `WEB_APP_URL` | `https://play-lineup.vercel.app` |
+| `PROXY_SECRET` | Its own secret |
+| `TRUST_PROXY_HOPS` | `1` |
+| `ASSET_BASE_URL` | The `images` bucket on `production` |
+| `PRO_ENABLED` | `false` |
+| `MATCH_POOL_INCLUDE_UNSCORED` | `false` |
+| `RATE_LIMITS_ENABLED` | `true` |
+| `SENTRY_DSN` | From Sentry |
 
-**Leave out on both:** `COOKIE_DOMAIN`, `RESEND_API_KEY`, `MAIL_FROM` (no custom domain, no email yet), `NODE_VERSION`, and `PORT`, which Render sets itself.
+**Leave out:** `COOKIE_DOMAIN`, `RESEND_API_KEY`, `MAIL_FROM` (no custom domain, no email yet), `IS_STAGING` (only for a second, practice service), `NODE_VERSION`, and `PORT`, which Render sets itself.
 
 **Rules**
 
 - **`DATABASE_URL`:** the direct host, with no `-pooler` in it, because migrations need it. End it with `sslmode=verify-full`. Neon shows `sslmode=require`, so change that word
 - **`BETTER_AUTH_URL` and `WEB_APP_URL`:** `https`, no slash at the end
-- **Secrets:** different on staging, production and your computer
+- **Secrets:** different on production and your computer
   - `BETTER_AUTH_SECRET`: `openssl rand -base64 32`
-  - `PROXY_SECRET`: `openssl rand -hex 32`. The matching Vercel project needs the same value later (W35), so keep it in your password manager
+  - `PROXY_SECRET`: `openssl rand -hex 32`. The Vercel project `play-lineup` needs the same value, so keep it in your password manager
 - **`TRUST_PROXY_HOPS`:** `1` is the safe value, not the exact one. Render passes a request through several proxies of its own, so a caller without the secret is stored as a private `10.x` address, and all such callers share one rate limit. None of them can fake an address. Players come through the web app, so this doesn't touch them. **Find the exact number before the mobile app ships,** because it calls this server directly
-- **`SENTRY_DSN`:** one Sentry project serves both; `IS_STAGING` tells them apart. Copy it from the project's **Client Keys (DSN)** page. Without it the server runs and reports nothing. See [observability.md](observability.md)
+- **`SENTRY_DSN`:** copy it from the Sentry project's **Client Keys (DSN)** page. Without it the server runs and reports nothing. See [observability.md](observability.md)
 - **If a variable is missing or wrong,** the server stops at startup and the log names it, never its value
 - **Changing `BETTER_AUTH_SECRET` later** signs everyone out, and duels stop working until the old signing key is deleted (see The signing key)
 
@@ -84,29 +81,70 @@ The server makes a new key the next time one is needed. Nothing else is lost.
 
 - They run at the end of the build. If one fails, the deploy is cancelled and the old server keeps running
 - The old server still runs for a while on the new tables. So **every migration must also work with the previous version of the code**: add first, remove in a later deploy
-- Never run `prisma migrate dev` against staging or production
+- Never run `prisma migrate dev` against `ingest` or `production`. It is for `dev` only
+
+## Testing a change
+
+Do this before every deploy, from top to bottom. The `.env` file on your computer decides which database is used.
+
+| `.env` points at | It holds | Use it for |
+| --- | --- | --- |
+| `dev` | Made-up matches | Daily work, and this repo's end-to-end tests |
+| `ingest` | Real matches | Playing with real data, and the web's end-to-end tests |
+
+1. **Checks:** `npm run lint`, `npm test` and `npm run build`. The build replaces `dist/`, which stops a running `start:dev`
+2. **A migration, if there is one:** make it on `dev` with `npm run db:migrate`, then apply it to `ingest` with `npm run db:deploy`. Production gets it during the deploy
+3. **This repo's end-to-end tests, on `dev`:** `npm run test:e2e`. **Never while `.env` points at `ingest`:** they write to the database
+4. **The web's end-to-end tests, on `ingest`:** they play the real app on `http://localhost:3000` against this server on port 8080. The settings and commands are in `lineup-web/context/docs/e2e.md`. They leave a few duels without names on `ingest`
+5. **Put `.env` back to `dev`**
+6. **Deploy, then look at the live site:** `/health` answers, the log has no errors, and one solo run and one duel work
+
+**What your computer can't show:** Render's build, its proxies (`TRUST_PROXY_HOPS`, `PROXY_SECRET`), secure cookies through Vercel, the small CPU, and waking from sleep. After a change to one of these, check it on the live site straight after the deploy, and roll back if it's wrong.
 
 ## Deploying
 
-- **Staging:** push to `main`, then on the service's **Deploys** page, **Manual Deploy → Deploy latest commit**. Auto-Deploy is On Commit, but pushes didn't start a deploy (seen 2026-12-27, not looked into yet). Likely cause: the service isn't linked through a GitHub account (**Settings → Git Credentials**)
-- **Production:** on the service's **Deploys** page, **Manual Deploy → Deploy latest commit**. Check staging first
-- **Every deploy or restart ends the duels in play,** and they count for nobody. Solo runs are saved as a quit. Pick a quiet moment for production
+- **How:** on the service's **Deploys** page, **Manual Deploy → Deploy latest commit**. Test the change first, as above
+- **Every deploy or restart ends the duels in play,** and they count for nobody. Solo runs are saved as a quit. Pick a quiet moment
 - **Duel players aren't told why.** The server sends them "The server restarted, so this duel doesn't count.", but Render has already cut their connection. The web app reconnects and says the duel ended while they were away
 - **After a data load:** **Manual Deploy → Restart service**. The server reads the matches once, at startup
 - **After changing a variable:** choose **Save and deploy**. "Save only" and a plain restart keep the old values
+
+## Clearing all players
+
+> ⚠️ **The site is public now. Running this on production deletes real players:** every account, every game and all their history. It was written to remove the test data before launch. There is no practice copy to try it on, and Neon keeps only about 6 hours of history to restore from.
+
+`npm run db:clear-players` empties the 9 player and game tables, and touches nothing else. The script is in `scripts/clear-players/`.
+
+If you still need it, run it from `lineup-backend` when nobody is playing:
+
+```bash
+read -rs "DATABASE_URL?Paste the connection string, then Enter: " && export DATABASE_URL
+npm run db:clear-players -- --target production
+```
+
+That is a dry run: it only counts. This one deletes:
+
+```bash
+npm run db:clear-players -- --target production --apply
+unset DATABASE_URL
+```
+
+- **It recognises production by its Neon branch id,** which Neon sets inside the database (`neon.branch_id`), never by the address. The id is in `clear-players.ts`. Restoring the branch in Neon can give it a new id: the script then stops until the id is updated
+- **It reads `DATABASE_URL` from the terminal only,** never from `.env`
+- **One transaction.** If a table that must stay changes its row count, everything is rolled back
+- **A new table in the schema** must be added to one of the script's two lists, or the script stops
 
 ## Rolling back
 
 - On the **Deploys** page, **Rollback** next to an earlier deploy. The free plan offers the two before the current one
 - It brings back the old code, **not the old tables**. That is why migrations must work with the previous code
-- Render switches auto-deploy off after a rollback. Turn it back on for staging afterwards
 
 ## The free plan
 
-- **It sleeps** after 15 minutes without a request or a socket message. The next visitor waits 25 to 31 seconds (measured twice on staging, December 2026; Render says about a minute), and the server can be slow for a second or two while it warms up. A player waiting in a room or a queue keeps it awake
+- **It sleeps** after 15 minutes without a request or a socket message. The next visitor waits 25 to 31 seconds (measured in December 2026; Render says about a minute), and the server can be slow for a second or two while it warms up. A player waiting in a room or a queue keeps it awake
 - **While it wakes,** a request that accepts HTML, as a browser page does, gets a `503` HTML page at once. A plain API request waits and then gets its normal answer
-- **750 hours a month, shared by both services.** If they run out, Render suspends both until the next month. Don't use a service that keeps production awake
-- **Build minutes and traffic are limited too.** Without a payment method, Render blocks new builds or suspends the services when they run out
+- **750 hours a month.** One service can't use them up, even awake all month (744 hours). A second one shares them, and if they run out, Render suspends both until the next month
+- **Build minutes and traffic are limited too.** Without a payment method, Render blocks new builds or suspends the service when they run out
 - **No shell and no pre-deploy command,** which is why migrations run in the build
 - 0.1 CPU and 512 MB of memory, one instance
 

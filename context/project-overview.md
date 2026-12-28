@@ -219,6 +219,8 @@ The naive approach — ingest 26 seasons × 24 clubs × ~50 matches — is rough
 /profile              History, stats, guest → account upgrade
 /archive              Browse and search the pool, pick a match (Pro)
 /pro                  Free vs Pro, shown only while the split is on
+/privacy              What is stored, for how long, and who sees it
+/credits              Who made it, what with, and who owns the pictures
 /leaderboard          Post-MVP
 ```
 

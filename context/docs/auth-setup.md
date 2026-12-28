@@ -301,7 +301,7 @@ curl -s -H 'Origin: https://evil.example' -X POST http://localhost:8080/auth/gue
 
 Leave it **unset** in development: the cookie stays on `localhost`, and `localhost:3000` and `localhost:8080` count as the same site, so the browser sends it.
 
-**At launch: unset, on staging and production too.** There is no custom domain. The web app on `*.vercel.app` passes `/api` requests on to the API on `*.onrender.com` (W35), so the browser sees one site and the session cookie belongs to the web app's address. A browser that calls the `*.onrender.com` address directly crosses sites: the `SameSite=Lax` cookie isn't sent, and nobody stays signed in.
+**At launch: unset, on production too.** There is no custom domain. The web app on `*.vercel.app` passes `/api` requests on to the API on `*.onrender.com` (W35), so the browser sees one site and the session cookie belongs to the web app's address. A browser that calls the `*.onrender.com` address directly crosses sites: the `SameSite=Lax` cookie isn't sent, and nobody stays signed in.
 
 **Later, with a custom domain,** the API on `api.lineup.gg` and the web app on `app.lineup.gg`:
 
@@ -322,7 +322,7 @@ From B45b, the server works out one client address per request, before anything 
 - **Everyone else** (curl, sockets, the mobile app later): `x-forwarded-for` can be made up, so the client is what `TRUST_PROXY_HOPS` gives.
 - **The secret only makes the address believable.** It signs nobody in, and a request without it still works.
 
-| Variable | Development | Production and staging |
+| Variable | Development | Production |
 | --- | --- | --- |
 | `PROXY_SECRET` | Unset | Required. `openssl rand -hex 32`, one value per environment, the same on the backend and the web proxy |
 | `TRUST_PROXY_HOPS` | `0` | `1` |
